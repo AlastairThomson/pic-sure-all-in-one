@@ -8,7 +8,7 @@
       <parameterDefinitions>
         <hudson.model.StringParameterDefinition>
           <name>git_hash</name>
-          <description>https://github.com/hms-dbmi/pic-sure tag, branch or hash</description>
+          <description>https://github.com/AlastairThomson/pic-sure tag, branch or hash</description>
           <defaultValue>origin/main</defaultValue>
           <trim>false</trim>
         </hudson.model.StringParameterDefinition>
@@ -19,7 +19,7 @@
     <configVersion>2</configVersion>
     <userRemoteConfigs>
       <hudson.plugins.git.UserRemoteConfig>
-        <url>https://github.com/hms-dbmi/pic-sure.git</url>
+        <url>https://github.com/AlastairThomson/pic-sure.git</url>
       </hudson.plugins.git.UserRemoteConfig>
     </userRemoteConfigs>
     <branches>

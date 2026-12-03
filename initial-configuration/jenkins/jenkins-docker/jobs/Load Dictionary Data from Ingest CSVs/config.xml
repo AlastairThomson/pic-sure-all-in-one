@@ -27,7 +27,7 @@ dataset_ref	concept name	display name	concept_type	concept_path	parent_concept_p
     <configVersion>2</configVersion>
     <userRemoteConfigs>
       <hudson.plugins.git.UserRemoteConfig>
-        <url>https://github.com/hms-dbmi/picsure-dictionary-etl.git</url>
+        <url>https://github.com/AlastairThomson/picsure-dictionary-etl.git</url>
       </hudson.plugins.git.UserRemoteConfig>
     </userRemoteConfigs>
     <branches>
