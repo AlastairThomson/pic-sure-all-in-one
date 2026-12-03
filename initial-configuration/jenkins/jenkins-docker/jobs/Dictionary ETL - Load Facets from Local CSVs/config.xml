@@ -37,7 +37,7 @@ Note: if a facet is indicated to have a parent facet, that parent will also be a
     <configVersion>2</configVersion>
     <userRemoteConfigs>
       <hudson.plugins.git.UserRemoteConfig>
-        <url>https://github.com/hms-dbmi/picsure-dictionary-etl.git</url>
+        <url>https://github.com/AlastairThomson/picsure-dictionary-etl.git</url>
       </hudson.plugins.git.UserRemoteConfig>
     </userRemoteConfigs>
     <branches>

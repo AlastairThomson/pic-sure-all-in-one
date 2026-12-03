@@ -36,13 +36,14 @@
         </hudson.model.StringParameterDefinition>
         <hudson.model.StringParameterDefinition>
           <name>PROJECT_MIGRATION_NAME</name>
-          <description>Name of the migration to run, see https://github.com/hms-dbmi/PIC-SURE-Migrations or fork it and add your migration</description>
+          <description>Name of the migration to run, see https://github.com/AlastairThomson/PIC-SURE-Migrations or fork it and add your migration</description>
           <defaultValue>Baseline</defaultValue>
           <trim>true</trim>
         </hudson.model.StringParameterDefinition>
         <hudson.model.StringParameterDefinition>
           <name>RELEASE_CONTROL_REPOSITORY</name>
           <description>This must be the project specific release control git repository that contains the git commit hashes that will be built and deployed.</description>
+          <defaultValue>https://github.com/AlastairThomson/pic-sure-baseline-release-control</defaultValue>
           <trim>true</trim>
         </hudson.model.StringParameterDefinition>
         <hudson.model.BooleanParameterDefinition>

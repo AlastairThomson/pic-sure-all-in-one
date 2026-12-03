@@ -120,7 +120,7 @@ pipeline {
     }
 
     environment {
-        GIT_REPOSITORY = &apos;https://github.com/hms-dbmi/pic-sure-public-datasets.git&apos;
+        GIT_REPOSITORY = &apos;https://github.com/AlastairThomson/pic-sure-public-datasets.git&apos;
         GIT_BRANCH = &apos;main&apos;
         SPARSE_CHECKOUT_PATH = &apos;open_access-1000Genomes&apos;
     }
