@@ -78,6 +78,7 @@ if [ "$build_spec_config" = "true" ]; then
   fi
   BUILD_SPEC_REPO="$release_control_repo"
   BUILD_SPEC_BRANCH="${release_control_branch:-main}"
+  BUILD_SPEC_BRANCH="${BUILD_SPEC_BRANCH#\*/}"  # Jenkins branch specs look like */main; git clone wants main
 
   # Clone the repo to a temp directory
   tmpdir=$(mktemp -d)
