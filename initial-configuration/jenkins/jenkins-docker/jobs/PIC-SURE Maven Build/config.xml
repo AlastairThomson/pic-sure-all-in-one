@@ -60,6 +60,36 @@ GIT_COMMIT_SHORT=$(echo &quot;${GIT_COMMIT}&quot; | cut -c1-7)
 # Fail closed: image jobs must not consume a mixed workspace after a failed build.
 rm -f build-info.txt
 
+# Maven runs in its own container and takes its proxy from Maven settings, not
+# from the proxy variables setProxy.sh exports here. When a proxy is configured,
+# hand Maven a global settings file (-gs, so user settings in the m2 volume still
+# apply) that declares it.
+MAVEN_SETTINGS_FILE=&quot;.jenkins-maven-proxy-settings.xml&quot;
+MAVEN_SETTINGS_ARG=&quot;&quot;
+rm -f &quot;$MAVEN_SETTINGS_FILE&quot;
+trap &apos;rm -f &quot;$MAVEN_SETTINGS_FILE&quot;&apos; EXIT
+if [ -n &quot;${proxyServer:-}&quot; ]; then
+  xml_escape() { printf &apos;%s&apos; &quot;$1&quot; | sed -e &apos;s/&amp;/\&amp;amp;/g&apos; -e &apos;s/&lt;/\&amp;lt;/g&apos; -e &apos;s/&gt;/\&amp;gt;/g&apos;; }
+  proxy_xml() {
+    printf &apos;&lt;proxy&gt;&lt;id&gt;jenkins-%s&lt;/id&gt;&lt;active&gt;true&lt;/active&gt;&lt;protocol&gt;%s&lt;/protocol&gt;&apos; &quot;$1&quot; &quot;$1&quot;
+    printf &apos;&lt;host&gt;%s&lt;/host&gt;&lt;port&gt;%s&lt;/port&gt;&apos; &quot;$(xml_escape &quot;$proxyServer&quot;)&quot; &quot;$(xml_escape &quot;$proxyPort&quot;)&quot;
+    if [ -n &quot;${proxyUser:-}&quot; ]; then
+      printf &apos;&lt;username&gt;%s&lt;/username&gt;&lt;password&gt;%s&lt;/password&gt;&apos; &quot;$(xml_escape &quot;$proxyUser&quot;)&quot; &quot;$(xml_escape &quot;${proxyPass:-}&quot;)&quot;
+    fi
+    if [ -n &quot;${noProxy:-}&quot; ]; then
+      printf &apos;&lt;nonProxyHosts&gt;%s&lt;/nonProxyHosts&gt;&apos; &quot;$(xml_escape &quot;$(echo &quot;$noProxy&quot; | tr &apos;,&apos; &apos;|&apos;)&quot;)&quot;
+    fi
+    printf &apos;&lt;/proxy&gt;\n&apos;
+  }
+  {
+    echo &apos;&lt;settings&gt;&lt;proxies&gt;&apos;
+    proxy_xml http
+    proxy_xml https
+    echo &apos;&lt;/proxies&gt;&lt;/settings&gt;&apos;
+  } &gt; &quot;$MAVEN_SETTINGS_FILE&quot;
+  MAVEN_SETTINGS_ARG=&quot;-gs /app/$MAVEN_SETTINGS_FILE&quot;
+fi
+
 # The single reactor build. Every per-service image job consumes this
 # workspace; no other job may run Maven against the monorepo.
 docker run --rm \
@@ -69,7 +99,7 @@ docker run --rm \
   --platform=linux/amd64 \
   -e MAVEN_OPTS=&quot;-Xmx2g&quot; \
   maven:3-amazoncorretto-25 \
-  sh -lc &quot;mvn -B clean install -T 3 -DskipTests&quot;
+  sh -lc &quot;mvn -B $MAVEN_SETTINGS_ARG clean install -T 3 -DskipTests&quot;
 
 # Tag metadata for the image jobs (they source this file).
 {

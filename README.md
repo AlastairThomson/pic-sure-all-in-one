@@ -154,11 +154,13 @@ sudo ./install-dependencies-docker.sh /path/to/desired/config/dir/
   accessible to you on your intranet or VPN. Anyone with access to this port can launch any application they wish on your
   server.
 
-  Once you have logged into Jenkins and have set up your admin account, you need to update a few Jenkins
-  system variables:
+  Once you have logged into Jenkins and have set up your admin account, check these Jenkins system variables
+  (Manage Jenkins → System → Global properties):
 
-- `DOCKER_CONFIG_DIR`: `/path/to/config/dir` This is the path you passed to `install-dependencies-docker`
-- `MYSQL_CONFIG_DIR`: `/path/to/mysql/cnf/dir` This is the path you passed to `install-dependencies-docker`
+- `DOCKER_CONFIG_DIR`: `/path/to/config/dir` The path you passed to `install-dependencies-docker`. The installer
+  sets this for you.
+- `MYSQL_CONFIG_DIR`: `/path/to/mysql/cnf/dir` The MySQL config path `install-dependencies-docker` used. The
+  installer sets this for you.
 - `MYSQL_NETWORK`: `picsure` If you plan to switch to a remote database, this needs to be changed back to `host`
 
 6. Run the Initial Configuration Pipeline job.

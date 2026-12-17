@@ -29,6 +29,17 @@ sed_inplace() {
 export LC_CTYPE=C
 export LC_ALL=C
 
+# Sets the value of a Jenkins global environment variable in a config.xml,
+# where each key's <string> line is followed by its value's <string> line.
+# Usage: set_jenkins_env_value <key> <value> <config_xml>
+set_jenkins_env_value() {
+  local key="$1"
+  local escaped_value
+  # XML-escape the value, then escape it for the sed replacement below.
+  escaped_value=$(printf '%s' "$2" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' | sed 's/[\\&|]/\\&/g')
+  sed_inplace "/<string>$key<\\/string>/{n;s|<string>.*</string>|<string>$escaped_value</string>|;}" "$3"
+}
+
 ################################################################################
 #                           2) CONFIG FUNCTIONS                                #
 ################################################################################
@@ -229,6 +240,11 @@ cp -r jenkins/jenkins-docker/hudson.tasks.Maven.xml "$DOCKER_CONFIG_DIR"/jenkins
 cp -r jenkins/jenkins-docker/scriptApproval.xml "$DOCKER_CONFIG_DIR"/jenkins_home/scriptApproval.xml
 cp -r jenkins/jenkins-docker/jenkins.install.UpgradeWizard.state "$DOCKER_CONFIG_DIR"/jenkins_home/jenkins.install.UpgradeWizard.state
 cp -r jenkins/jenkins-docker/jenkins.install.InstallUtil.lastExecVersion "$DOCKER_CONFIG_DIR"/jenkins_home/jenkins.install.InstallUtil.lastExecVersion
+
+# Jobs bind-mount host paths built from these Jenkins globals into sibling
+# containers, so they must match the directories this install actually used.
+set_jenkins_env_value DOCKER_CONFIG_DIR "${DOCKER_CONFIG_DIR%/}/" "$DOCKER_CONFIG_DIR"/jenkins_home/config.xml
+set_jenkins_env_value MYSQL_CONFIG_DIR "${MYSQL_CONFIG_DIR%/}/" "$DOCKER_CONFIG_DIR"/jenkins_home/config.xml
 mkdir -p "$DOCKER_CONFIG_DIR"/log/httpd-docker-logs/ssl_mutex
 
 export APP_ID=`uuidgen | tr '[:upper:]' '[:lower:]'`
