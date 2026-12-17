@@ -25,7 +25,18 @@ RUN apt-get -y install uuid-runtime
 # proxies. The dynamic-${JENKINS_VERSION} index keeps resolved plugin versions
 # compatible with the base image's Jenkins version. Scoped to this RUN so the
 # running Jenkins keeps its default update site.
-RUN JENKINS_UC="https://archives.jenkins.io/updates/dynamic-${JENKINS_VERSION}/update-center.json" \
+#
+# jenkins-plugin-cli is Java, which ignores the https_proxy build arg the
+# install scripts pass, so turn that arg into JVM proxy flags for this step.
+RUN proxy="${https_proxy:-${HTTPS_PROXY:-}}"; \
+    if [ -n "$proxy" ]; then \
+      hostport="${proxy#*://}"; hostport="${hostport#*@}"; hostport="${hostport%%/*}"; \
+      host="${hostport%:*}"; port="${hostport##*:}"; \
+      [ "$port" = "$hostport" ] && port=80; \
+      JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dhttps.proxyHost=$host -Dhttps.proxyPort=$port -Dhttp.proxyHost=$host -Dhttp.proxyPort=$port"; \
+      export JAVA_TOOL_OPTIONS; \
+    fi; \
+    JENKINS_UC="https://archives.jenkins.io/updates/dynamic-${JENKINS_VERSION}/update-center.json" \
     JENKINS_PLUGIN_INFO="https://archives.jenkins.io/updates/current/plugin-versions.json" \
     JENKINS_UC_DOWNLOAD_URL="https://archives.jenkins.io/plugins" \
     jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.yml
