@@ -41,7 +41,7 @@ Feature: Relational results, SQL over a snapshot, and file links
   Scenario: Run SQL over the snapshot's tables
     When I submit the query "SELECT variable, COUNT(*) AS n FROM lab_result GROUP BY variable"
     Then I receive one row per variable with its count, in the Data Connect table format
-    And the counts reflect only rows I am currently entitled to
+    And the counts reflect only rows my current authorization covers
 
   @US-GET-06 @r3 @security
   Scenario: SQL cannot reach beyond the snapshot

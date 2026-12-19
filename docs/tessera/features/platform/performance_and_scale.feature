@@ -13,7 +13,7 @@ Feature: Interactive at 250 million lives
       | consented study participants      | 50 million     |
       | curated study variables           | 5,000          |
       | study observation facts           | 100 billion    |
-      | access units                      | 2,000          |
+      | consent groups                    | 2,000          |
 
   @US-OPS-07 @r2
   Scenario: Dictionary search and variable profiles are fast
@@ -90,7 +90,7 @@ Feature: Interactive at 250 million lives
   @US-OPS-07 @r2
   Scenario: The live filter costs little
     When a user retrieves a table with the full set of approvals
-    And the same user retrieves it with approval for half of its access units
+    And the same user retrieves it with an authorization covering half of its consent groups
     Then throughput per returned row in the second retrieval is at least 80 % of the first
 
   @US-OPS-07 @r2

@@ -8,7 +8,7 @@ Feature: Audit, tier isolation and data protection
   Scenario: Every retrieval is audited
     Given Dr. Rivera retrieves a snapshot table
     When I look up the audit record for that retrieval
-    Then it records the user, project, snapshot, table, access units, rows returned, rows withheld, governance version, client and time
+    Then it records the user, project, snapshot, table, authorization, consent groups, environment, rows returned, rows withheld, governance version, client and time
     And it contains no data values
 
   @US-OPS-04 @mvp

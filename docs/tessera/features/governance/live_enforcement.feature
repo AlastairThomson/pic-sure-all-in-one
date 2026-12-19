@@ -1,5 +1,5 @@
 @authorized-tier @governance
-Feature: Retrieval always reflects current approval and consent
+Feature: Retrieval always reflects current authorization and consent
   As a study participant, a data steward and an analyst
   I want every retrieval filtered by who may see what right now
   So that a withdrawal or a lapsed approval takes effect without anyone recreating a cohort
@@ -11,7 +11,8 @@ Feature: Retrieval always reflects current approval and consent
       | HCS     | c2            | 1,975 |
       | CDR     | c1            | 2,640 |
     And the snapshot is ready
-    And Dr. Rivera is currently approved for all three access units
+    And Dr. Rivera holds a current authorization covering all three consent groups
+    And each consent group's withdrawal takes effect at once
     And changes take effect within 60 seconds of the platform learning of them
 
   @US-LIVE-01 @mvp
@@ -43,10 +44,10 @@ Feature: Retrieval always reflects current approval and consent
 
   @US-LIVE-02 @mvp
   Scenario: Losing every approval refuses the retrieval and says why
-    When Dr. Rivera's approvals for all three access units end
+    When Dr. Rivera's authorizations for all three consent groups end
     And Dr. Rivera retrieves the snapshot
     Then the retrieval is refused because there is no current access
-    And the answer names the access units whose approval lapsed
+    And the answer names what lapsed and who can renew it
     And no rows are returned
 
   @US-LIVE-03 @mvp

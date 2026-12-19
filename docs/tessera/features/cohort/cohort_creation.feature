@@ -25,7 +25,7 @@ Feature: Create a cohort and receive a durable identifier
     And I am notified that the snapshot is ready
 
   @US-COH-03 @mvp
-  Scenario: A snapshot contains only participants I was entitled to at creation
+  Scenario: A snapshot contains only participants my authorization covered at creation
     Given participants in "HCS" "c3" match my criteria but I am not approved for "HCS" "c3"
     When the snapshot is ready
     Then it contains 8,825 participants
