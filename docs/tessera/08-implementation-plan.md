@@ -280,7 +280,7 @@ about 7 months and a production-ready Option A at about 9–10.
 | ADR-011 | Tier isolation | Open tier calls only protected-aggregate operations; the disclosure policy is applied before any number crosses; no storage access |
 | ADR-012 | Third architecture | Federated hub and nodes |
 | ADR-013 | EHR storage and FHIR | Store OMOP only; render FHIR at delivery; never store FHIR |
-| ADR-014 | Open tier | Full cohort builder returning aggregates only; platform floor of 10; set-seeded perturbation on interactive counts; exact, complementary-suppressed variable profiles |
+| ADR-014 | Open tier | Full cohort builder returning aggregates only; platform floor of 10 shown as "≤10", zero included; set-seeded perturbation on interactive counts; exact, complementary-suppressed variable profiles. **Confirmed by the owner** |
 
 ## 8.10 First ten working days
 

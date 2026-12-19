@@ -141,7 +141,8 @@ one floor.
 
 **The floor (platform-wide, cannot be lowered)**
 
-- A count of 10 or fewer is never revealed. It is shown as **"≤10"**. That includes zero.
+- A count of 10 or fewer is never revealed. It is shown as **"≤10"**. That includes zero: a
+  cohort that matches nobody is indistinguishable from one that matches ten.
 - No mean, median or other statistic is released over 10 or fewer participants.
 - No individual value is released: no exact minimum or maximum, no listing of rare values. Ranges
   are shown as bands; ages over 89 are grouped.
@@ -161,7 +162,9 @@ revealed numbers can be combined:
 | Averaging | Ask the same thing repeatedly, or rephrase it, to cancel noise | Perturbation fixed per set of participants |
 
 Variable profiles are fixed tables, so the floor plus complementary suppression is enough for
-them. An open cohort builder is exactly the interactive case, so it needs more.
+them. An open cohort builder is exactly the interactive case, so it needs more. The owner has
+confirmed the policy below: the "≤10" label, zero hidden, and perturbation kept on interactive
+counts.
 
 **The policy**
 

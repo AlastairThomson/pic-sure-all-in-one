@@ -205,10 +205,12 @@ figures as soon as a representative extract is available.
 5. The web UI may be written in TypeScript; "Rust for all backend services" does not extend to
    the browser.
 6. About 2,000 clinical events and about 10 imaging studies per life.
-7. The suppressed label is written "≤10". The rule as given reveals only counts above 10, so a
-   count of exactly 10 is suppressed, and "<10" would misdescribe it.
-8. Counts from interactive cohort queries on the open tier carry a small, stable perturbation in
-   addition to the floor, because the floor alone can be defeated by subtracting two revealed
-   counts ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)). Variable
-   profiles, being fixed tables, are exact above the floor.
-9. FHIR means R4, the current United States baseline.
+7. FHIR means R4, the current United States baseline.
+
+## 1.9 Decisions confirmed by the owner
+
+| Decision | Detail |
+|---|---|
+| Suppressed label | Written "≤10". Only counts above 10 are revealed, so a count of exactly 10 is hidden |
+| Zero | Hidden like any other count of 10 or fewer. A cohort that matches nobody shows "≤10" |
+| Perturbation | Interactive cohort counts on the open tier keep a small, stable perturbation in addition to the floor, because the floor alone can be defeated by subtracting two revealed counts ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)). Variable profiles, being fixed tables, are exact above the floor |

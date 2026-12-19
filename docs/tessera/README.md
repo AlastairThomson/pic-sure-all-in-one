@@ -80,32 +80,29 @@ and [§4.7](04-query-engine.md#47-sizing-estimates).
 - Performance and sizing figures are targets and estimates. Nothing has been measured; Phase 0
   exists to measure them.
 
+## Decided
+
+- Counts of 10 or fewer are shown as **"≤10"**; a count of exactly 10 is hidden.
+- **Zero is hidden** like any other small count.
+- Interactive cohort counts on the open tier **keep a small, stable perturbation** in addition to
+  the floor; variable profiles are exact above the floor
+  ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)).
+
 ## Questions for the owner
 
-1. **Open cohort counts: exact or perturbed above the floor?** Hiding counts of 10 or fewer
-   protects a fixed table. It does not protect an interactive cohort builder, because two revealed
-   counts can be subtracted to expose a small one. The specification therefore keeps variable
-   profiles exact and adds a small, stable perturbation (±3) to interactive cohort counts, which a
-   steward can switch off. Confirm, or choose exact counts and accept the risk
-   ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)).
-2. **The suppressed label.** The rule given reveals only counts above 10, so exactly 10 is hidden
-   and the label is written "≤10". If the label must read "<10", either 10 becomes visible or the
-   label misstates it.
-3. **Zero.** Read literally, "10 or less" hides zero too, and that is what is specified. Showing
-   zero would tell a visitor that nobody matches. Confirm.
-4. **Per-life volumes.** About 2,000 events and 10 imaging studies per life are assumed. Real
+1. **Per-life volumes.** About 2,000 events and 10 imaging studies per life are assumed. Real
    figures would replace the largest uncertainty in the sizing.
-5. **FHIR version.** R4, with US Core profiles where de-identification leaves the required
+2. **FHIR version.** R4, with US Core profiles where de-identification leaves the required
    elements. Confirm.
-6. **Third architecture.** Two options were specified; a federated hub-and-node topology is
+3. **Third architecture.** Two options were specified; a federated hub-and-node topology is
    proposed as the third. Is that the intended third option?
-7. **"Immediately."** Changes take effect within 60 seconds of the platform learning of them
+4. **"Immediately."** Changes take effect within 60 seconds of the platform learning of them
    (about 5 seconds typically), and access is refused if state cannot be refreshed. Acceptable?
-8. **Withheld-row reporting.** Distinguish rows withheld for consent withdrawal from rows withheld
+5. **Withheld-row reporting.** Distinguish rows withheld for consent withdrawal from rows withheld
    for lapsed approval, or merge them?
-9. **Identity across datasets.** A person in two datasets is two participant records unless a
+6. **Identity across datasets.** A person in two datasets is two participant records unless a
    steward supplies linkage. Acceptable for v1?
-10. **Genomics** out of scope for v1 with an extension seam; **TypeScript** for the web UI.
-    Confirm both.
-11. **First cloud and first stewards.** Which provider gets the first shim, and which two or three
-    programs can validate the access-unit model early?
+7. **Genomics** out of scope for v1 with an extension seam; **TypeScript** for the web UI.
+   Confirm both.
+8. **First cloud and first stewards.** Which provider gets the first shim, and which two or three
+   programs can validate the access-unit model early?
