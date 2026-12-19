@@ -24,7 +24,8 @@ role as its own autoscaled set.
 | `query` | Count, breakdown, distribution and statistics over index segments; separate pools for open and authorized callers | Local segment cache |
 | `worker` | Snapshot extraction, ingest, index build, variable profiles, purge rewrites | None; tasks from the queue |
 | `delivery` | FHIR rendering and bulk export, Data Connect, exports, Arrow Flight, live filter | Local row-group cache |
-| `governance` | Entitlement sources, policy, overlay, epoch, notifications | Metadata store |
+| `governance` | Policy decision point (advisory and binding), source profiles, evidence, authority ledger, overlay, epoch, obligations, notifications | Metadata store |
+| `router` | Access requests: builder back end, co-signature, one submission per native authority, portfolio, decisions and amendments | Metadata store |
 | `admin` | Steward and operator console API | Metadata store |
 
 **Ports.** Every infrastructure dependency is a Rust trait with a conformance test suite:
@@ -40,7 +41,11 @@ role as its own autoscaled set.
 | `KeyManager` | Envelope encryption, key rotation, key destruction |
 | `SecretStore` | Read secrets, rotation notification |
 | `IdentityProvider` | OpenID Connect discovery, token validation, token exchange |
-| `EntitlementSource` | Pull or push grants and revocations |
+| `EvidenceSource` | Pull or push verifiable evidence and revocations: passport visas, training, agreements, withdrawal feeds |
+| `NativeAuthority` | Submit a structured access request to an authority's system; receive its decision and conditions |
+| `CredentialVerifier` | Trust roots: issuer, signature, scope and validity of each evidence item |
+| `EnvironmentAttestation` | Verify an execution environment's attested identity and controls |
+| `OutputReview` | Hand a source's output rules to whatever reviews exports from an environment; receive the outcome |
 | `SearchIndex` | Full-text and faceted search over the dictionary |
 | `AuditSink` | Append-only write with write-once anchoring |
 | `Telemetry` | OpenTelemetry traces, metrics, logs |
@@ -236,20 +241,22 @@ flowchart TB
 **How it works**
 
 - **Nodes** are complete deployments inside each steward's boundary, with their own data, policies,
-  entitlement sources and audit. A node works alone.
-- The **hub** harvests public dictionary metadata and de-identified variable profiles from nodes
-  and serves one search. Profiles already satisfy each node's disclosure floor before they leave
+  source profiles, decision point, ledger and audit. A node works alone.
+- The **hub** harvests public dictionary metadata, de-identified variable profiles and governance
+  cards from nodes and serves one search. It can run the advisory pre-check against the nodes'
+  published source profiles and route one access request to each node's native authority. Profiles already satisfy each node's disclosure floor before they leave
   it. The hub maintains the mapping from harmonized concepts to each node's local concepts.
 - **Federated open cohorts.** The hub sends CDL to each node. Each node applies its own disclosure
   policy and returns protected aggregates. The hub sums them and shows an approximate total with a
   range that reflects suppressed cells.
 - **Federated cohorts.** The hub forwards the request with the user's identity assertion. Each
-  node resolves entitlements locally and creates a local snapshot, or declines. The hub records a
+  node evaluates the use context under its own source profiles and creates a local snapshot, or
+  declines. The hub records a
   federated identifier mapping to the per-node UUIDs.
 - **Retrieval.** The SDK reads the federated manifest and retrieves from each node directly,
   concatenating union-compatible tables. Row-level data never passes through the hub. Each node
   applies its own live filter.
-- **Trust.** GA4GH Passports carry entitlements between organizations. Hub and nodes authenticate
+- **Trust.** GA4GH Passports carry verifiable evidence between organizations. Hub and nodes authenticate
   each other with mutual TLS. A node may refuse any request and may leave at any time.
 
 **Strengths.** Data stays with its steward, which matches how NIH Institutes and Centers and
@@ -285,7 +292,8 @@ Build **one codebase with the port architecture of Option B**, and deliver it in
 2. **Provider shims next**, starting with whichever cloud the first production steward uses. Each
    shim is accepted when the conformance and behavioral suites are green.
 3. **Federation last**, as a protocol layered on working nodes. Design for it from the start:
-   stable public identifiers, harmonized-concept mappings in the catalog, and passport-based
-   entitlements cost little early and are expensive to retrofit.
+   stable public identifiers, harmonized-concept mappings in the catalog, passport-based evidence
+   and one governance vocabulary (BDGO) across nodes cost little early and are expensive to
+   retrofit.
 
 This yields all three options from one investment, and no option is a rewrite of another.

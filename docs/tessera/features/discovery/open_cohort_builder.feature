@@ -5,7 +5,8 @@ Feature: Build a cohort on the open tier without authorization
   So that I know my study is feasible and exactly which data to request
 
   Everything the open tier returns is an aggregate. No count of 10 or fewer is ever
-  revealed, and no participant-level row ever leaves the protected plane.
+  revealed, every count above that is perturbed, and no participant-level row ever
+  leaves the protected plane. These rules are platform-wide and cannot be switched off.
 
   Background:
     Given the open-tier disclosure policy is:
@@ -18,10 +19,10 @@ Feature: Build a cohort on the open tier without authorization
 
   @US-DISC-05 @mvp
   Scenario: Build a cohort without signing in
-    Given 1,482 participants truly match "Sex is Male and Race is Black or African American or White"
+    Given 1,482 participants in "HCS" truly match "Sex is Male and Race is Black or African American or White"
     When I add the criterion "Sex is Male"
     And I add the criterion "Race is Black or African American, or White"
-    Then I see a count within 3 of 1,482, labelled as approximate
+    Then I see a count for "HCS" within 3 of 1,482, labelled as approximate
     And I was never asked to sign in
 
   @US-DISC-05 @mvp
@@ -40,8 +41,8 @@ Feature: Build a cohort on the open tier without authorization
 
   @US-DISC-07 @mvp
   Scenario Outline: Counts of 10 or fewer are never revealed
-    Given <true count> participants truly match my cohort
-    When I view the cohort count
+    Given <true count> participants in "HCS" truly match my cohort
+    When I view the cohort count for "HCS"
     Then I see <shown>
 
     Examples:
@@ -85,7 +86,7 @@ Feature: Build a cohort on the open tier without authorization
       | CDR     | c2            | 6            |
     When I open the breakdown of my cohort
     Then each cell is within 3 of its true value, except that "CDR" "c2" shows "≤10"
-    And the total and the other cells do not allow the "CDR" "c2" figure to be calculated
+    And any total shown is the sum of the figures shown, given as a range that does not reveal the "CDR" "c2" figure
     And each row names the consent group's use limitation and links to how to request it
 
   @US-DISC-13 @mvp
@@ -179,6 +180,13 @@ Feature: Build a cohort on the open tier without authorization
     When I attempt to create a snapshot or retrieve rows without signing in
     Then I am told that row-level access requires sign-in and approval
     And no participant-level data is returned
+
+  @US-DISC-17 @mvp @security
+  Scenario: Open cohort counts are perturbed for every dataset, whatever its steward's settings
+    Given every steward has applied their own disclosure settings
+    When cohort counts above the floor are requested for each dataset
+    Then no dataset returns its true count with certainty
+    And no dataset's perturbation is narrower than the platform minimum
 
   @US-DISC-07 @mvp @security
   Scenario: No open-tier response of any kind contains a small count

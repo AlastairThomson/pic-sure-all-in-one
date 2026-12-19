@@ -144,7 +144,10 @@ Arrow, so they remain the fast path for analysis at scale.
 | Hosted analysis platform | Token exchange on behalf of the signed-in user |
 | Mobile and desktop apps | Authorization code with PKCE through the system browser |
 
-A token only says who is asking. Entitlements are evaluated by the server on every call.
+A token only says who is asking. Grants are read from the authority ledger on every call, and the
+call must come from an environment the grant lists. Inside a secure workspace the SDK picks up
+the environment's attestation automatically; on an institution-managed system the environment is
+registered once.
 
 ## 7.4 Governance behavior built into every SDK
 
@@ -157,7 +160,11 @@ A token only says who is asking. Entitlements are evaluated by the server on eve
   when nothing changed.
 - **Caching** is off by default. When enabled it is encrypted, bounded, and revalidated against
   the server before every use; if the server cannot be reached, the cache is not used.
-- **Errors** are typed: not ready, no current access, entitlement unverifiable, quota exceeded.
+- **Errors** are typed: not ready, no current access, environment not allowed, governance state
+  unverifiable, quota exceeded. A refusal that comes from a policy decision carries its reasons and
+  the unmet requirements, so a script or a person can see what would change it.
+- **Pre-check from code.** `project.precheck(sources)` returns the same signal, unmet
+  requirements and incompatible consent groups that the web UI shows.
 
 ## 7.5 User interface from any environment
 

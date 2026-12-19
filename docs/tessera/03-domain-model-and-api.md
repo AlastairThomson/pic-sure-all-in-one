@@ -2,49 +2,69 @@
 
 ## 3.1 Domain model
 
+Governance objects follow the Biomedical Data Governance Ontology (BDGO), draft 0.2
+([§5.2](05-governance-and-security.md#52-the-governance-model), [§10](10-bdgo-alignment.md)).
+
 ```mermaid
 erDiagram
-  STEWARD ||--o{ DATASET : stewards
-  DATASET ||--o{ ACCESS_UNIT : "is partitioned into"
-  DATASET ||--o{ CONCEPT : describes
-  DATASET ||--o{ DATA_RELEASE : "is published in"
-  CONCEPT ||--o{ VARIABLE_PROFILE : "is summarized by"
-  DATA_RELEASE ||--o{ VARIABLE_PROFILE : publishes
-  ACCESS_UNIT ||--o{ PARTICIPANT : contains
+  SOURCE ||--o{ DATASET_VERSION : "is released as"
+  SOURCE ||--o{ SOURCE_PROFILE : "is described by"
+  SOURCE ||--o{ CONSENT_GROUP : "partitions its participants into"
+  SOURCE ||--o{ ACCESS_PATHWAY : offers
+  SOURCE ||--o{ CONCEPT : describes
+  CONSENT_GROUP ||--o{ PARTICIPANT : contains
   PARTICIPANT ||--o{ REVOCATION : "may have"
-  USER ||--o{ GRANT : holds
-  GRANT }o--|| ACCESS_UNIT : authorizes
-  PROJECT ||--o{ GRANT : scopes
-  USER }o--o{ PROJECT : "is member of"
+  CONCEPT ||--o{ VARIABLE_PROFILE : "is summarized by"
+  PROJECT ||--o{ USE_CONTEXT : proposes
+  PROJECT ||--o{ ACCESS_REQUEST : "is requested through"
+  ACCESS_REQUEST }o--|| ACCESS_PATHWAY : "is sent to the authority of"
+  ACCESS_REQUEST ||--o| REVIEW_DECISION : receives
+  USE_CONTEXT ||--o{ POLICY_EVALUATION : "is evaluated by"
+  POLICY_EVALUATION ||--o| AUTHORIZATION : "permits the minting of"
+  AUTHORIZATION }o--o{ CONSENT_GROUP : "has in scope"
+  AUTHORIZATION }o--o{ PERSON : names
+  AUTHORIZATION }o--o{ EVIDENCE : "depends on"
+  PERSON ||--o{ EVIDENCE : holds
   PROJECT ||--o{ COHORT : owns
   COHORT ||--o{ SNAPSHOT : "is materialized as"
-  SNAPSHOT }o--|| DATA_RELEASE : "is pinned to"
+  SNAPSHOT }o--|| DATASET_VERSION : "is pinned to"
+  SNAPSHOT }o--|| AUTHORIZATION : "is created under"
   SNAPSHOT ||--o{ SNAPSHOT_TABLE : contains
 ```
 
 | Entity | Notes |
 |---|---|
-| **Dataset** | Carries a *model profile* — `tabular` for study data, `omop-5.4` for all EHR data — and a *governance profile* ([§5.4](05-governance-and-security.md#54-governance-profiles)). A dataset may be *profile-only*: discoverable through its variable profiles, with no rows hosted |
-| **Access unit** | Has use limitations (GA4GH DUO terms), a request route, and a status (`active`, `suspended`) |
-| **Participant** | `pord`, access unit, source identifier (held in a protected identity map), optional linked-person identifier |
+| **Source** (BDGO dataset) | Carries a *model profile* — `tabular` for study data, `omop-5.4` for all EHR data. May be *profile-only*: discoverable through its variable profiles, with no rows hosted |
+| **Dataset version** | An immutable release of a source. A platform *data release* publishes one or more atomically. States: `staged → validated → published → superseded \| retracted` |
+| **Source profile** | The versioned, steward-confirmed governance description of a source; every assertion has a verification status ([§5.4](05-governance-and-security.md#54-source-profiles-and-governance-cards)) |
+| **Consent group** | A partition of a source's participant records that share a consent-use profile: DUO-coded conditions with parameters, and a declared withdrawal effect. Every participant record is in exactly one |
+| **Access pathway** | A route to a distribution of a source under a policy profile: its local tier label, competent authority, prerequisites, allowed environments, count-release rule, obligations |
+| **Access unit** | One pathway paired with one consent group. What a governance card describes and what an authorization's data scope lists |
+| **Participant** | `pord`, consent group, source identifier (held in a protected identity map), optional linked-person identifier |
 | **Concept** | Path or ontology code, kind (categorical, numeric, date, text, file link), units, value domain, sensitivity flag, parent concepts |
-| **Variable profile** | De-identified statistics for one concept in one dataset and release: participants with and without a value, mean, median, counts per category, counts per range. Computed at publication or supplied by the steward; always checked against the disclosure floor |
-| **Data release** | Immutable. States: `staged → validated → published → superseded \| retracted` |
-| **Grant** | (user, project, access unit, source, issued, expires, conditions). Evidence, not a decision |
+| **Variable profile** | De-identified statistics for one concept in one source and release. Computed at publication or supplied by the steward; always checked against the disclosure floor |
 | **Revocation** | (participant, class, effective time, source). Classes: `withdrawn`, `opted_out`, `superseded`, `reassigned` |
-| **Project** | Research purpose that approvals are tied to; has members and an end date |
-| **Cohort** | Named CDL document with version history |
-| **Snapshot** | UUID, cohort version, data release, creator, creation-time scope, state, retention deadline |
-| **Snapshot table** | Name, schema, keys, row counts per access unit, content digest |
+| **Project** | A research project: purpose term, disease focus, commercial intent, members, end date. Purpose is required before any signal can be computed |
+| **Person and evidence** | Identity-proofing record with assurance level; training, agreements (some institution-scoped), ethics determinations, co-signatures, visas — each with issuer and validity |
+| **Use context** | Actors, project, data, actions, linkage, environment, outputs, time and policy versions: the thing that is evaluated |
+| **Access request** | One submission to one native authority, with its own state and clock; requests for a project are grouped in a portfolio |
+| **Review decision** | A native authority's determination under its mandate, with conditions |
+| **Policy evaluation** | Mode (advisory or binding), decision, reasons, unmet requirements, incompatible consent groups, user signal, pinned versions |
+| **Authorization** | The operational grant: named principals, data scope, actions, environments, validity, obligations, basis, dependencies ([§5.2.4](05-governance-and-security.md#524-what-an-authorization-contains)) |
+| **Cohort** | Named CDL document with version history. In BDGO terms, the selection expression of a data slice |
+| **Snapshot** | A materialized data slice: UUID, cohort version, dataset version, the authorization and pathway it was created under, state, retention deadline |
+| **Snapshot table** | Name, schema, keys, row counts per consent group, content digest |
 
 ## 3.2 Cohort Definition Language (CDL)
 
 A cohort is a JSON document validated against a published JSON Schema. The same parser and
 validator runs in the backend, in every SDK and (compiled to WebAssembly) in the browser.
 
-A CDL document is **tier-neutral**. On the open tier it yields aggregates under the disclosure
-policy; in the authorized tier the same document yields exact counts over the caller's approved
-rows and can be materialized. A cohort built anonymously is kept as a document — exported, or
+A CDL document is **plane-neutral**. On the open plane it yields aggregates under the disclosure
+policy; in the authorized plane the same document yields exact counts over the rows the caller's
+authorizations cover, and can be materialized. Its criteria refer to content-ontology concept
+identifiers — study variables, OMOP standard concepts — which is how BDGO binds a governed slice
+to clinical content without trying to harmonize that content itself. A cohort built anonymously is kept as a document — exported, or
 stored under a shareable identifier — and reopened after approval without being rebuilt.
 
 The example from the brief — Black and White male participants, with their cholesterol and A1C
@@ -119,11 +139,12 @@ This is the core promise. Everything else supports it.
 | # | Invariant |
 |---|---|
 | I1 | **Frozen.** Once `ready`, a snapshot's stored rows do not change, except that revoked participants are physically purged |
-| I2 | **Live filter.** Every response is the *effective view*: stored rows whose access unit the caller is entitled to now, minus revoked participants |
+| I2 | **Live filter.** Every response is the *effective view*: stored rows whose consent group is in scope of an authorization that is valid now, names the caller and is not suspended, minus participants whose withdrawal is in force |
+| I2a | **Environment.** Rows are provisioned only into an execution environment the authorization lists, and the environment is attested, not asserted |
 | I3 | **Never grows.** New access never adds rows that were not stored at creation |
 | I4 | **Deterministic.** Row order and page boundaries are stable for a given effective view |
 | I5 | **Transparent.** The manifest reports rows stored, returned and withheld, by reason class |
-| I6 | **Fail closed.** If entitlements cannot be verified within the allowed staleness, the request is refused |
+| I6 | **Fail closed.** If the ledger and overlay cannot be read within the allowed staleness, the request is refused |
 | I7 | **Referentially intact.** Withholding a participant withholds their rows in every table of the snapshot |
 | I8 | **No side doors.** Row-level bytes leave only through the delivery service; stored files are never handed out by direct link |
 
@@ -146,8 +167,9 @@ stateDiagram-v2
   purged --> [*]
 ```
 
-Withheld-row reason classes: `access_not_current` (the caller holds no current entitlement for the
-row's access unit), `participant_revoked` (withdrawal, opt-out or superseded record). Stewards may
+Withheld-row reason classes: `access_not_current` (no valid, unsuspended authorization naming the
+caller covers the row's consent group), `participant_revoked` (withdrawal, opt-out or superseded
+record). Stewards may
 configure whether the second class is reported separately or merged into the first.
 
 ## 3.4 API surface
@@ -157,14 +179,21 @@ for servers, SDKs and contract tests. Arrow Flight is offered for high-volume re
 
 | Area | Operation | Tier |
 |---|---|---|
-| Catalog | `GET /v1/datasets`, `GET /v1/datasets/{id}`, `GET /v1/datasets/{id}/access` | open |
+| Catalog | `GET /v1/sources`, `GET /v1/sources/{id}`, `GET /v1/sources/{id}/pathways` | open |
 | Catalog | `GET /v1/concepts/search?q=&facets=`, `GET /v1/concepts/{id}` | open |
-| Profiles | `GET /v1/concepts/{id}/profile`, `GET /v1/datasets/{id}/profiles` — de-identified variable statistics | open |
+| Profiles | `GET /v1/concepts/{id}/profile`, `GET /v1/sources/{id}/profiles` — de-identified variable statistics | open |
 | Open cohorts | `POST /v1/open/count`, `/breakdown`, `/distribution`, `/statistics` — aggregates under the disclosure policy | open |
 | Open cohorts | `POST /v1/open/cohort-definitions`, `GET /v1/open/cohort-definitions/{id}` — keep and share a definition; no data | open |
-| Counts | `POST /v1/query/count`, `/breakdown`, `/distribution`, `/statistics`, `/preview` — exact, entitled rows only | authorized |
-| Identity | `GET /v1/me`, `GET /v1/me/entitlements`, `POST/DELETE /v1/me/tokens` | authorized |
-| Projects | `GET/POST /v1/projects`, members | authorized |
+| Counts | `POST /v1/query/count`, `/breakdown`, `/distribution`, `/statistics`, `/preview` — exact, over rows the caller's authorizations cover | authorized |
+| Governance cards | `GET /v1/sources/{id}/pathways/{pathway}/card?consent_group=&project=` | open |
+| Pre-check | `POST /v1/precheck` — advisory evaluation of a draft use context: decision, signal, unmet requirements, incompatible consent groups | open; richer when signed in |
+| Identity | `GET /v1/me`, `GET /v1/me/evidence`, `GET /v1/me/authorizations`, `POST/DELETE /v1/me/tokens` | signed in |
+| Projects | `GET/POST /v1/projects` — purpose term, disease focus, commercial intent, members | signed in |
+| Requests | `POST /v1/requests`, `GET /v1/requests/{id}`, `POST /v1/requests/{id}/cosign`, `/submit`, `/amend`; `GET /v1/projects/{id}/portfolio` | signed in |
+| Decisions | `GET /v1/requests/{id}/decision`, `POST /v1/requests/{id}/conditions/accept` | signed in |
+| Authorizations | `GET /v1/authorizations/{id}`, `POST /v1/authorizations/{id}/delegate` | authorized |
+| Obligations | `GET /v1/me/obligations`, `POST /v1/obligations/{id}/fulfilment` | authorized |
+| Environments | `POST /v1/environments/attest` — exchange an environment's attestation for an environment claim | signed in |
 | Cohorts | `POST /v1/cohorts` (define and create first snapshot), `GET/PUT /v1/cohorts/{id}` | authorized |
 | Snapshots | `POST /v1/cohorts/{id}/snapshots`, `GET/DELETE /v1/snapshots/{uuid}`, `POST /v1/snapshots/{uuid}/cancel` | authorized |
 | Snapshots | `GET /v1/snapshots/{uuid}/manifest`, `GET /v1/snapshots/{uuid}/model` | authorized |
@@ -173,7 +202,8 @@ for servers, SDKs and contract tests. Arrow Flight is offered for high-volume re
 | Retrieval | Data Connect, rooted at `/v1/snapshots/{uuid}/dc/`: `tables`, `table/{name}/info`, `table/{name}/data`, `search` | authorized |
 | Retrieval | `GET /v1/snapshots/{uuid}/export?table=&format=csv\|ndjson\|arrow\|parquet` | authorized |
 | Retrieval | Arrow Flight `DoGet` with a ticket naming snapshot and table | authorized |
-| Governance | `POST /v1/governance/revocations`, `/grants`, `/suspensions`; `GET /v1/governance/usage` | steward |
+| Governance | `PUT /v1/sources/{id}/profile`, `POST /v1/governance/revocations`, `/decisions`, `/suspensions`; `GET /v1/governance/usage` | source policy steward |
+| Native authorities | `GET /v1/authority/requests`, `POST /v1/authority/requests/{id}/decision` — receive structured requests and return decisions | native authority |
 | Ingest | `POST /v1/releases`, `/validate`, `/publish`, `/retract` | data engineer |
 | Service | `GET /service-info` (GA4GH), `GET /healthz`, `GET /readyz` | open |
 
@@ -364,7 +394,8 @@ the Frictionless Data Package layout so existing tooling can read it:
 ```
 
 File links are columns of kind `file_link` holding GA4GH DRS URIs. Resolving one goes through the
-platform, which re-checks the caller's entitlement for the row's access unit at that moment.
+platform, which re-checks at that moment that a valid authorization covers the row's consent
+group and lists the caller's environment.
 
 ## 3.8 Create and retrieve
 
@@ -378,29 +409,34 @@ sequenceDiagram
   participant W as Extraction workers
   participant DEL as Delivery
   R->>API: POST /v1/cohorts (CDL, Idempotency-Key)
-  API->>GOV: entitlements(user, project, create_snapshot)
-  GOV-->>API: access units + obligations @ epoch 41
-  API->>ENG: resolve members = criteria AND entitled AND NOT revoked
+  API->>GOV: authorization for (caller, project, analyze) at epoch 41
+  GOV-->>API: consent groups in scope, pathway obligations
+  API->>ENG: resolve members = criteria AND in-scope consent groups AND NOT revoked
   ENG-->>API: member set frozen, release pinned
   API-->>R: 202 Accepted, snapshot UUID, status URL
   API->>W: extraction tasks per shard
   W-->>API: tables written, manifest committed, state = ready
   Note over R,DEL: Later, from a script. A participant has withdrawn. Epoch is now 57.
-  R->>DEL: GET /v1/snapshots/{uuid}/data
-  DEL->>GOV: entitlements(user, project, retrieve) @ current epoch
-  GOV-->>DEL: access units, revoked set @ epoch 57
+  R->>DEL: GET /v1/snapshots/{uuid}/data, with environment claim
+  DEL->>GOV: authorization for (caller, provision, environment) at current epoch
+  GOV-->>DEL: consent groups in scope, revoked set @ epoch 57
   DEL-->>R: effective view as FHIR or tables + withheld counts + ETag
 ```
 
 ## 3.9 Cross-cutting API rules
 
 - **Errors** use RFC 9457 problem details with stable `type` URIs and machine-readable codes
-  (`snapshot_not_ready`, `no_current_access`, `entitlement_unverifiable`, `quota_exceeded`).
+  (`snapshot_not_ready`, `no_current_access`, `environment_not_allowed`,
+  `governance_unverifiable`, `quota_exceeded`).
 - **Existence is not leaked.** A snapshot the caller has no project relationship with is answered
   exactly like an unknown UUID: `404`.
 - **Not ready** is `409` with `Retry-After` and the status URL. **No current access** to any
-  access unit in the snapshot is `403` naming the lapsed access units. **Unverifiable
-  entitlements** are `503` with `Retry-After`; nothing is served.
+  consent group in the snapshot is `403`, naming what lapsed and who can renew it. **Environment
+  not allowed** is `403` naming the environments the grant lists. **Unverifiable governance
+  state** is `503` with `Retry-After`; nothing is served.
+- **Decisions are explained.** Any refusal that comes from a policy evaluation carries the
+  decision (Deny or Indeterminate), its reasons and the unmet requirements with who satisfies
+  each.
 - **Idempotency.** `POST` operations accept `Idempotency-Key`; a repeated key returns the original
   result.
 - **Cursors** are opaque, signed, and bound to snapshot, table and caller. They encode a physical
@@ -409,7 +445,7 @@ sequenceDiagram
   announced in a `Deprecation` header for at least two minor releases.
 - **Limits** — page size, wide-table column count, concurrent creations — are discoverable at
   `GET /v1/limits`.
-- **Hidden columns.** Governance columns (`_pord`, `_au`) are never present in any response, in
+- **Hidden columns.** Governance columns (`_pord`, `_cg`) are never present in any response, in
   any representation.
 - **Open-tier responses** contain aggregates only. Every number has passed the disclosure policy
   before it leaves the protected plane; suppressed values are returned as a marker, never as a

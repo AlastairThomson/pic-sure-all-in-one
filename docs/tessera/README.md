@@ -2,9 +2,10 @@
 
 A design for a new system that reproduces the **shape** of PIC-SURE — open discovery, steward-run
 access, row-level cohort building, cohort-by-UUID retrieval from scripts — without PIC-SURE's
-code, tools or HPDS storage engine, and with two additions: **cohort building moves in front of
-authorization**, and **every retrieval is filtered by the caller's approvals and participants'
-consent at that moment.**
+code, tools or HPDS storage engine, and with three additions: **cohort building moves in front of
+authorization**; **governance is computable**, on the Biomedical Data Governance Ontology (BDGO);
+and **every retrieval is checked against current grants and participants' consent at that
+moment.**
 
 "Tessera" is a placeholder name. This folder is a specification; it contains no implementation.
 
@@ -13,48 +14,59 @@ consent at that moment.**
 | # | Document | What it answers |
 |---|---|---|
 | 1 | [The shape and the requirements](01-shape-and-requirements.md) | What is being built, for whom, at what scale |
-| 2 | [User stories](02-user-stories.md) | 131 stories in 13 epics, each with a target release |
+| 2 | [User stories](02-user-stories.md) | 162 stories in 14 epics, each with a target release |
 | 3 | [Domain model and API](03-domain-model-and-api.md) | Entities, the cohort definition language, the snapshot contract, GetCohortData as FHIR or tables |
 | 4 | [Query engine](04-query-engine.md) | How 250 million lives stay interactive without HPDS; three engine options |
-| 5 | [Governance and security](05-governance-and-security.md) | Entitlements, live enforcement, consented versus real-world data, disclosure policy, audit |
+| 5 | [Governance and security](05-governance-and-security.md) | The governance model, from request to grant, the decision point, source profiles, disclosure policy, audit |
 | 6 | [Architecture options](06-architecture-options.md) | A: open source · B: cloud-agnostic shims · C: federated — and how they relate |
 | 7 | [SDKs and clients](07-sdks-and-clients.md) | Python, R, Rust, Kotlin, C#, Swift; plain HTTPS; embedded UI |
 | 8 | [Implementation plan](08-implementation-plan.md) | Phases, gates, repository layout, tests, team, risks |
 | 9 | [Traceability](09-traceability.md) | Which scenarios verify which story (generated) |
-| — | [`features/`](features/) | 23 Gherkin feature files, 267 scenarios, written from the user's perspective |
+| 10 | [Alignment with BDGO and the access journey](10-bdgo-alignment.md) | How each BDGO concept, dimension and journey stage is realized; reconciliations; what is left to others |
+| — | [`features/`](features/) | 30 Gherkin feature files, 369 scenarios, written from the user's perspective |
 
-## The design in twelve decisions
+## The design in fourteen decisions
 
-1. **Two planes.** An open tier that can only ever obtain protected aggregates, and a protected
+1. **Two planes.** An open plane that can only ever obtain protected aggregates, and a protected
    plane that holds all participant-level data.
-2. **The open tier is a full cohort builder.** Anyone can search, read a de-identified profile of
-   every variable, build a cohort with the complete criteria language, and see counts and
-   distributions. Authorization is needed only for exact small counts and for rows.
-3. **One disclosure floor.** No count of 10 or fewer, and no statistic over 10 or fewer
-   participants, is revealed — directly, or by arithmetic on other published figures.
-4. **Stewards decide, the platform enforces.** Approvals arrive as GA4GH Passport visas,
-   access-committee feeds or steward-entered grants. Nothing is approved locally.
-5. **Access units.** The atom of authorization is a (dataset, consent group) or a
-   (dataset, access tier). Every participant record belongs to exactly one.
-6. **Bitmaps for counting, columnar files for extraction.** Participants get dense 32-bit
+2. **The open plane is a full cohort builder.** Anyone can state a project, search, read a
+   de-identified profile of every variable, build a cohort with the complete criteria language,
+   and see per-source counts and distributions. Authorization is needed only for exact small
+   counts and for rows.
+3. **One disclosure floor, and mandatory perturbation.** No count of 10 or fewer, and no
+   statistic over 10 or fewer participants, is revealed — directly, or by arithmetic on other
+   published figures. Interactive counts above the floor are always perturbed. A source's own
+   count-release rule can tighten both and weaken neither.
+4. **Govern the use, not the dataset.** What is evaluated is a use context — who, for which
+   project and purpose, which data, which actions, where, when — in BDGO's vocabulary. Tier labels
+   are local names and decide nothing.
+5. **Purpose first, and honest signals.** A project states its purpose, disease focus and
+   commercial intent before searching. Every result shows whether that project could use it: now,
+   after named prerequisites, on review by a named authority, or not at all, and why.
+6. **Authorities decide; the platform routes and enforces.** One pre-checked request goes to each
+   native authority. The platform issues the grant only after a binding evaluation permits it, for
+   named people, consent groups, actions and environments. The pre-check and the binding
+   evaluation are the same procedure and agree.
+7. **Consent groups partition people; pathways are routes.** Each source's rules live in its own
+   versioned, steward-confirmed profile.
+8. **Bitmaps for counting, columnar files for extraction.** Participants get dense 32-bit
    ordinals; criteria become set algebra on compressed bitmaps; variables are read from Parquet.
    No bespoke database.
-7. **Immutable data, mutable overlay.** Withdrawals, opt-outs, consent-group changes and
-   suspensions live in a small versioned overlay applied to every answer, so they take effect in
-   seconds without rebuilding anything.
-8. **A snapshot is frozen; its view is live.** Creating a cohort stores a result pinned to a data
-   release and returns a UUID. Each retrieval returns the stored rows the caller may see now, and
-   says how many were withheld and why.
-9. **EHR data is stored in OMOP and delivered as FHIR.** FHIR R4 is the default form for EHR
-   cohorts; GA4GH Data Connect tables are available for everything. FHIR is rendered from the
-   OMOP columns at retrieval, so the two forms always agree and both pass the live filter.
-10. **Governance profiles.** Consented research data and real-world EHR data differ in who may
-    refuse, what must be transformed and what withdrawal means. A profile carries those
-    differences; the engine does not change.
-11. **Ports and shims.** Every infrastructure dependency is a Rust trait with a conformance suite.
+9. **Immutable data, mutable overlay.** Withdrawals, opt-outs, lapses and suspensions live in a
+   small versioned overlay and ledger applied to every answer, so they take effect in seconds
+   without rebuilding anything.
+10. **A snapshot is frozen; its view is live.** Creating a cohort stores a result pinned to a data
+    release and returns a UUID. Each retrieval returns the stored rows a current grant covers, in
+    an environment the grant lists, and says how many were withheld and why.
+11. **EHR data is stored in OMOP and delivered as FHIR.** FHIR R4 is the default form for EHR
+    cohorts; GA4GH Data Connect tables are available for everything. FHIR is rendered from the
+    OMOP columns at retrieval, so the two forms always agree and both pass the live filter.
+12. **Standards at the edges.** BDGO, DUO, GA4GH Passports and DRS for governance; OMOP, FHIR and
+    Data Connect for data; Arrow and Parquet for speed.
+13. **Ports and shims.** Every infrastructure dependency is a Rust trait with a conformance suite.
     The open-source shim is Option A; provider shims make Option B; federated nodes are Option C.
     One codebase.
-12. **One Rust client core.** Six SDKs bind to it, so paging, retries and governance behavior are
+14. **One Rust client core.** Six SDKs bind to it, so paging, retries and governance behavior are
     identical in every language.
 
 ## Scale
@@ -87,22 +99,37 @@ and [§4.7](04-query-engine.md#47-sizing-estimates).
 - Interactive cohort counts on the open tier **keep a small, stable perturbation** in addition to
   the floor; variable profiles are exact above the floor
   ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)).
+- **Perturbation is mandatory.** Like the floor, it is a platform-wide minimum. A steward may
+  widen it for their dataset but cannot narrow it or switch it off.
 
 ## Questions for the owner
 
-1. **Per-life volumes.** About 2,000 events and 10 imaging studies per life are assumed. Real
+1. **Sign-in for discovery.** The access journey has the researcher sign in and be
+   identity-proofed before searching; the brief asks for cohort building without authorization.
+   The specification needs no *authorization* for counts and leaves *sign-in* to each source,
+   anonymous by default. Is that the intended reading?
+2. **Withdrawal.** The brief says a withdrawal is respected immediately; the journey's example
+   applies it at the next data refresh. The specification lets each consent group declare its
+   effect, with immediate as the default. Confirm the default.
+3. **Where data may go.** Retrieval by UUID now depends on the caller's environment being one the
+   grant lists. A source that allows only a secure workspace is retrieved inside it, by the same
+   call. Is a workspace-only source acceptable under "call it from my script"?
+4. **Request layer.** Building, pre-checking, routing and tracking requests is now in scope;
+   deciding them, and review tooling for authorities, is not. Confirm the boundary.
+5. **BDGO materials.** The mapping was made from BDGO's specification text. The dictionary,
+   shapes, fixtures and pre-check prototype are needed to complete it and to port the competency
+   questions.
+6. **Per-life volumes.** About 2,000 events and 10 imaging studies per life are assumed. Real
    figures would replace the largest uncertainty in the sizing.
-2. **FHIR version.** R4, with US Core profiles where de-identification leaves the required
+7. **FHIR version.** R4, with US Core profiles where de-identification leaves the required
    elements. Confirm.
-3. **Third architecture.** Two options were specified; a federated hub-and-node topology is
+8. **Third architecture.** Two options were specified; a federated hub-and-node topology is
    proposed as the third. Is that the intended third option?
-4. **"Immediately."** Changes take effect within 60 seconds of the platform learning of them
+9. **"Immediately."** Changes take effect within 60 seconds of the platform learning of them
    (about 5 seconds typically), and access is refused if state cannot be refreshed. Acceptable?
-5. **Withheld-row reporting.** Distinguish rows withheld for consent withdrawal from rows withheld
-   for lapsed approval, or merge them?
-6. **Identity across datasets.** A person in two datasets is two participant records unless a
-   steward supplies linkage. Acceptable for v1?
-7. **Genomics** out of scope for v1 with an extension seam; **TypeScript** for the web UI.
-   Confirm both.
-8. **First cloud and first stewards.** Which provider gets the first shim, and which two or three
-   programs can validate the access-unit model early?
+10. **Withheld-row reporting.** Distinguish rows withheld for consent withdrawal from rows
+    withheld for lapsed access, or merge them?
+11. **Genomics** out of scope for v1 with an extension seam; **TypeScript** for the web UI.
+    Confirm both.
+12. **First cloud and first sources.** Which provider gets the first shim, and which two or three
+    sources' policy stewards can draft the first source profiles?

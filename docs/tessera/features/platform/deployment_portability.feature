@@ -81,7 +81,7 @@ Feature: The same behavior on every deployment
   Scenario: After a restore, access is denied until governance state is current
     Given the metadata store was restored from a backup older than the latest governance changes
     When the platform starts
-    Then row-level access is refused until entitlement sources have been re-read
+    Then row-level access is refused until evidence and decision sources have been re-read
 
   @US-OPS-08 @r2
   Scenario: Upgrade without downtime

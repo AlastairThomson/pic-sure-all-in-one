@@ -6,7 +6,7 @@ Feature: Build a cohort over the data I am approved for
 
   Background:
     Given I am signed in as Dr. Rivera in the project "Lipids and Glycemia"
-    And I am entitled to these access units:
+    And my authorization covers these consent groups:
       | dataset | consent group |
       | HCS     | c1            |
       | HCS     | c2            |
@@ -36,7 +36,7 @@ Feature: Build a cohort over the data I am approved for
   @US-BLD-02 @mvp
   Scenario: Filter on a numeric range
     When I add the criterion "Hemoglobin A1c is at least 6.5 and below 14"
-    Then the cohort includes each entitled participant with at least one A1c value in that range
+    Then the cohort includes each participant in my authorization's scope with at least one A1c value in that range
     And a participant whose every A1c value is below 6.5 is not included
 
   @US-BLD-03 @mvp
@@ -71,7 +71,7 @@ Feature: Build a cohort over the data I am approved for
       | HCS     | c1            | 4,210        |
       | HCS     | c2            | 1,975        |
       | CDR     | c1            | 2,640        |
-    And access units I am not approved for do not appear
+    And consent groups outside my authorization do not appear
 
   @US-BLD-06 @mvp
   Scenario: See how a variable is distributed within the cohort
@@ -89,9 +89,9 @@ Feature: Build a cohort over the data I am approved for
   Scenario: Learn how many more participants match in data I cannot use
     Given my cohort count is 8,825
     When I ask what I am missing
-    Then I see that roughly 1,935 more participants match in access units I am not approved for
+    Then I see that roughly 1,935 more participants match in consent groups outside my authorization
     And those figures follow the open-tier disclosure policy
-    And each unapproved access unit links to how to request it
+    And each of those consent groups shows whether it is compatible with my project and how to request it
 
   @US-BLD-04 @mvp @security
   Scenario: Criteria cannot reach data outside my approvals

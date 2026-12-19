@@ -5,7 +5,7 @@ Feature: Real-world data follows its own rules
   So that de-identification, opt-outs and delivery limits are applied by the platform
 
   Background:
-    Given the dataset "MEN" uses the "de-identified real-world data" governance profile
+    Given the source profile of "MEN" requires date shifting, age grouping and geographic generalization on its de-identified pathway
     And Dr. Rivera is approved for the "MEN" de-identified tier under a data use agreement
 
   @US-RWD-05 @r2
