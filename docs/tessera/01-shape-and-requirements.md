@@ -113,6 +113,7 @@ every dataset, and FHIR as the preferred form for EHR data.
 | FR-1a | A de-identified profile for every variable in every dataset: participants with a value, mean, median, counts per category, counts per range |
 | FR-2 | Anonymous cohort building with the full criteria language, returning counts, breakdowns by dataset and consent group, and distributions within the cohort |
 | FR-2a | No count of 10 or fewer, and no statistic over 10 or fewer participants, is revealed on the open tier, directly or by arithmetic on other published figures |
+| FR-2c | Every interactive count on the open tier above the floor is perturbed. The floor and the perturbation are platform minimums that no steward or operator setting can weaken |
 | FR-2b | A cohort built on the open tier can be reopened unchanged in the authorized tier |
 | FR-3 | Per-dataset access instructions and an exportable request packet |
 | FR-4 | Federated sign-in (OIDC); entitlements resolved from external sources; nothing approved locally |
@@ -213,4 +214,5 @@ figures as soon as a representative extract is available.
 |---|---|
 | Suppressed label | Written "≤10". Only counts above 10 are revealed, so a count of exactly 10 is hidden |
 | Zero | Hidden like any other count of 10 or fewer. A cohort that matches nobody shows "≤10" |
-| Perturbation | Interactive cohort counts on the open tier keep a small, stable perturbation in addition to the floor, because the floor alone can be defeated by subtracting two revealed counts ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)). Variable profiles, being fixed tables, are exact above the floor |
+| Perturbation | Interactive cohort counts on the open tier carry a small, stable perturbation in addition to the floor, because the floor alone can be defeated by subtracting two revealed counts ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)). Variable profiles, being fixed tables, are exact above the floor |
+| Perturbation is mandatory | It is a platform-wide minimum, like the floor. A steward may widen it for their dataset but cannot narrow it or switch it off |

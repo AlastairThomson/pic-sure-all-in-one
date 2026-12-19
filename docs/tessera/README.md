@@ -21,7 +21,7 @@ consent at that moment.**
 | 7 | [SDKs and clients](07-sdks-and-clients.md) | Python, R, Rust, Kotlin, C#, Swift; plain HTTPS; embedded UI |
 | 8 | [Implementation plan](08-implementation-plan.md) | Phases, gates, repository layout, tests, team, risks |
 | 9 | [Traceability](09-traceability.md) | Which scenarios verify which story (generated) |
-| — | [`features/`](features/) | 23 Gherkin feature files, 267 scenarios, written from the user's perspective |
+| — | [`features/`](features/) | 23 Gherkin feature files, 270 scenarios, written from the user's perspective |
 
 ## The design in twelve decisions
 
@@ -30,8 +30,10 @@ consent at that moment.**
 2. **The open tier is a full cohort builder.** Anyone can search, read a de-identified profile of
    every variable, build a cohort with the complete criteria language, and see counts and
    distributions. Authorization is needed only for exact small counts and for rows.
-3. **One disclosure floor.** No count of 10 or fewer, and no statistic over 10 or fewer
-   participants, is revealed — directly, or by arithmetic on other published figures.
+3. **One disclosure floor, and mandatory perturbation.** No count of 10 or fewer, and no
+   statistic over 10 or fewer participants, is revealed — directly, or by arithmetic on other
+   published figures. Interactive counts above the floor are always perturbed. Stewards can
+   tighten both and weaken neither.
 4. **Stewards decide, the platform enforces.** Approvals arrive as GA4GH Passport visas,
    access-committee feeds or steward-entered grants. Nothing is approved locally.
 5. **Access units.** The atom of authorization is a (dataset, consent group) or a
@@ -87,6 +89,8 @@ and [§4.7](04-query-engine.md#47-sizing-estimates).
 - Interactive cohort counts on the open tier **keep a small, stable perturbation** in addition to
   the floor; variable profiles are exact above the floor
   ([§5.5](05-governance-and-security.md#55-disclosure-policy-for-aggregates)).
+- **Perturbation is mandatory.** Like the floor, it is a platform-wide minimum. A steward may
+  widen it for their dataset but cannot narrow it or switch it off.
 
 ## Questions for the owner
 

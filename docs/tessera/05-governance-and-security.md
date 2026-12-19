@@ -163,25 +163,27 @@ revealed numbers can be combined:
 
 Variable profiles are fixed tables, so the floor plus complementary suppression is enough for
 them. An open cohort builder is exactly the interactive case, so it needs more. The owner has
-confirmed the policy below: the "≤10" label, zero hidden, and perturbation kept on interactive
-counts.
+confirmed the policy below: the "≤10" label, zero hidden, and perturbation of interactive counts
+as a mandatory, platform-wide rule that no steward can switch off.
 
 **The policy**
 
 | Rule | Variable profiles (fixed) | Open cohort queries (interactive) |
 |---|---|---|
 | Floor | Counts ≤ 10 shown as "≤10" | Counts ≤ 10 shown as "≤10" |
-| Counts above the floor | Exact | Perturbed by up to ±3; never displayed below 11 |
+| Counts above the floor | Exact | Always perturbed, within a range of at least ±3; never displayed below 11 |
 | Perturbation seed | — | A keyed hash of the *set of participants* selected, so any two queries selecting the same people show the same number however they are phrased or repeated |
-| Complementary suppression | A second cell is withheld, or the total is given as a range, whenever one hidden cell could be recovered by subtraction | Not needed where counts are perturbed; applied where a steward turns perturbation off |
+| Complementary suppression | A second cell is withheld, or the total is given as a range, whenever one hidden cell could be recovered by subtraction | Not needed: every count above the floor is perturbed |
 | Means and medians | Released when more than 10 participants have a value | Same, over the cohort's members |
 | Criteria vocabulary | — | Only categories and bands that are themselves publishable; sensitive variables cannot be used |
 | Rate and pattern limits | — | Per client and global; sequences of near-identical queries are flagged |
 
-A steward may tighten any of this for their dataset — a higher floor, wider perturbation,
-rounding, or formal differential privacy with a budget. A steward may also turn perturbation off
-for interactive counts, in which case complementary suppression applies and the differencing risk
-above is theirs to accept; the console states that plainly.
+**What a steward may and may not change.** The floor and the perturbation of interactive counts
+are both platform-wide minimums. A steward may tighten either for their dataset — a higher
+floor, wider perturbation, rounding, or formal differential privacy with a budget. A steward
+cannot lower the floor below 10, narrow the perturbation below ±3, or switch perturbation off.
+There is no setting, role or API that does so; the minimums are constants in the disclosure
+component, not configuration.
 
 **Residual risk.** Perturbation raises the cost of differencing; it does not make it impossible.
 An attacker who pads a query with many different unrelated groups obtains independent

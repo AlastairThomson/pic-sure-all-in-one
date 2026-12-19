@@ -178,7 +178,7 @@ tessera/
 │  ├─ tessera-ingest               model profiles, validation, index build
 │  ├─ tessera-cohort               cohorts, snapshots, extraction orchestration
 │  ├─ tessera-delivery             FHIR rendering, Data Connect, exports, Flight, live filter
-│  ├─ tessera-disclosure           floor, complementary suppression, perturbation; one choke point
+│  ├─ tessera-disclosure           floor, complementary suppression, perturbation; one choke point, minimums as constants
 │  ├─ tessera-audit                hash-chained log, anchoring
 │  ├─ tessera-api                  HTTP routers, OpenAPI binding, problem details
 │  ├─ tessera-shim-oss             open-source adapters
@@ -280,7 +280,7 @@ about 7 months and a production-ready Option A at about 9–10.
 | ADR-011 | Tier isolation | Open tier calls only protected-aggregate operations; the disclosure policy is applied before any number crosses; no storage access |
 | ADR-012 | Third architecture | Federated hub and nodes |
 | ADR-013 | EHR storage and FHIR | Store OMOP only; render FHIR at delivery; never store FHIR |
-| ADR-014 | Open tier | Full cohort builder returning aggregates only; platform floor of 10 shown as "≤10", zero included; set-seeded perturbation on interactive counts; exact, complementary-suppressed variable profiles. **Confirmed by the owner** |
+| ADR-014 | Open tier | Full cohort builder returning aggregates only; platform floor of 10 shown as "≤10", zero included; mandatory set-seeded perturbation on interactive counts, which stewards may widen but not narrow or switch off; exact, complementary-suppressed variable profiles. **Confirmed by the owner** |
 
 ## 8.10 First ten working days
 

@@ -6,6 +6,7 @@ Feature: Stewards declare and change the rules
 
   Background:
     Given I am signed in as Dana, steward of the dataset "HCS"
+    And the platform's disclosure minimums are a floor of 10 and a perturbation of up to 3
 
   @US-STW-01 @mvp
   Scenario: Declare a dataset's access model
@@ -54,12 +55,21 @@ Feature: Stewards declare and change the rules
     When I try to set the floor for "HCS" to 5
     Then the change is refused because the platform floor is 10
 
+  @US-STW-04 @mvp @security
+  Scenario: Perturbation of open cohort counts cannot be switched off
+    When I try to turn off perturbation of interactive counts for "HCS"
+    Then the change is refused because perturbation is mandatory on the open tier
+    And open cohort counts for "HCS" are still perturbed
+
+  @US-STW-04 @mvp @security
+  Scenario: Perturbation cannot be narrowed below the platform minimum
+    When I try to set the perturbation for "HCS" to less than 3
+    Then the change is refused because the platform minimum is 3
+
   @US-STW-04 @r2
-  Scenario: Turning off perturbation is an explicit, explained choice
-    When I turn off perturbation of interactive counts for "HCS"
-    Then I am shown that exact counts allow small counts to be derived by subtraction between queries
-    And I must confirm before the change is made
-    And complementary suppression is applied to "HCS" breakdowns from then on
+  Scenario: A steward can widen the perturbation
+    When I set the perturbation for "HCS" to up to 5
+    Then open cohort counts for "HCS" above the floor are perturbed by up to 5
 
   @US-STW-05 @r2
   Scenario: See who has used my dataset

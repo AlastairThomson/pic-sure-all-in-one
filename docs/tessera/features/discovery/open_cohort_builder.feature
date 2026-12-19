@@ -5,7 +5,8 @@ Feature: Build a cohort on the open tier without authorization
   So that I know my study is feasible and exactly which data to request
 
   Everything the open tier returns is an aggregate. No count of 10 or fewer is ever
-  revealed, and no participant-level row ever leaves the protected plane.
+  revealed, every count above that is perturbed, and no participant-level row ever
+  leaves the protected plane. These rules are platform-wide and cannot be switched off.
 
   Background:
     Given the open-tier disclosure policy is:
@@ -179,6 +180,13 @@ Feature: Build a cohort on the open tier without authorization
     When I attempt to create a snapshot or retrieve rows without signing in
     Then I am told that row-level access requires sign-in and approval
     And no participant-level data is returned
+
+  @US-DISC-17 @mvp @security
+  Scenario: Open cohort counts are perturbed for every dataset, whatever its steward's settings
+    Given every steward has applied their own disclosure settings
+    When cohort counts above the floor are requested for each dataset
+    Then no dataset returns its true count with certainty
+    And no dataset's perturbation is narrower than the platform minimum
 
   @US-DISC-07 @mvp @security
   Scenario: No open-tier response of any kind contains a small count
