@@ -43,10 +43,23 @@ Feature: Stewards declare and change the rules
     And the grant ends by itself after 31 December 2027
 
   @US-STW-04 @mvp
-  Scenario: Set the open-tier disclosure policy
-    When I set the suppression threshold for "HCS" to 20
-    Then open counts for "HCS" from 1 to 19 are shown as "< 20"
+  Scenario: Tighten the disclosure policy for my dataset
+    When I raise the floor for "HCS" to 20
+    Then open counts for "HCS" of 20 or fewer are shown as "≤20"
+    And the profiles of "HCS" variables are republished under the new floor
     And the change applies to the next open query
+
+  @US-STW-04 @mvp @security
+  Scenario: The floor cannot be lowered below the platform's
+    When I try to set the floor for "HCS" to 5
+    Then the change is refused because the platform floor is 10
+
+  @US-STW-04 @r2
+  Scenario: Turning off perturbation is an explicit, explained choice
+    When I turn off perturbation of interactive counts for "HCS"
+    Then I am shown that exact counts allow small counts to be derived by subtraction between queries
+    And I must confirm before the change is made
+    And complementary suppression is applied to "HCS" breakdowns from then on
 
   @US-STW-05 @r2
   Scenario: See who has used my dataset

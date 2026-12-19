@@ -25,7 +25,7 @@ Feature: Retrieval always reflects current approval and consent
   @US-LIVE-01 @mvp
   Scenario: A withdrawal also applies to counts and to new cohorts
     When the steward records that "HCS-000017" has withdrawn consent
-    Then exact and open counts no longer include "HCS-000017"
+    Then exact counts, open cohort counts and the next published variable profiles no longer include "HCS-000017"
     And a cohort created afterwards does not contain "HCS-000017"
 
   @US-LIVE-02 @mvp

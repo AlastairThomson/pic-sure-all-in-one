@@ -110,7 +110,7 @@ The two regimes in the brief differ in who may say no, what must be transformed,
 | Delivery constraint | Download permitted | Download permitted, or enclave-only | Enclave-only; export through reviewed airlock |
 | Refresh | Versioned study releases | Periodic refresh; records merge, split and disappear | Same |
 | Cohort logic | Variable filters | Concept sets with descendants, index events, time windows | Same |
-| Output | Wide, long, relational | OMOP CDM subset, FHIR bulk data, flattened views | Same |
+| Output | Wide, long, relational tables | FHIR R4 by preference; OMOP CDM tables and flattened views on request | Same |
 
 Additional real-world-data rules:
 
@@ -126,33 +126,81 @@ Additional real-world-data rules:
   refused or generalized according to policy.
 - **Enclave-only retrieval** binds delivery to workload identity and network origin attested by
   the environment, not to anything the caller asserts.
+- **Imaging.** Images are reached only through access-checked links. The steward registers an
+  image as de-identified — headers and burned-in annotations — before it may be linked from a
+  de-identified tier; the platform enforces the flag and does not de-identify pixels itself.
+- **FHIR output** applies the same obligations as tables, because both are rendered from the same
+  stored, already-transformed snapshot. Resources carry security labels naming the
+  de-identification applied.
 
 ## 5.5 Disclosure policy for aggregates
 
-Configurable per dataset and per tier. The default open-tier policy:
+The open tier now does much more than count: it publishes a statistical profile of every variable
+and lets anyone build a cohort. Everything it reveals is an aggregate, and every aggregate obeys
+one floor.
 
-| Rule | Default |
-|---|---|
-| Suppression | Counts from 1 to 9 are shown as "< 10" |
-| Noise | Other non-zero counts are perturbed by up to ±3 |
-| Stability | Noise is seeded by a keyed hash of the canonical query and the cell, so repeating or rephrasing a query gives the same number |
-| Zero | Reported as 0 (configurable to "< 10") |
-| Sensitive variables | Cannot be used as criteria in the open tier |
-| Rate limits | Per client and global, with anomaly detection on sequences of near-identical queries |
-| Optional | Differential privacy with a per-client budget, for stewards who require a formal guarantee |
+**The floor (platform-wide, cannot be lowered)**
 
-Stable noise defeats averaging. Independent noise per canonical query, suppression, and rate
-limiting together raise the cost of differencing; they do not make it impossible, which is why
-sensitive variables are excluded and why the formal option exists.
+- A count of 10 or fewer is never revealed. It is shown as **"≤10"**. That includes zero.
+- No mean, median or other statistic is released over 10 or fewer participants.
+- No individual value is released: no exact minimum or maximum, no listing of rare values. Ranges
+  are shown as bands; ages over 89 are grouped.
+- The floor applies to every number on the open tier — variable profiles, cohort counts,
+  breakdowns by dataset and consent group, distributions and statistics within a cohort — and to
+  authorized-tier aggregates wherever a governance profile requires it.
+
+**Why the floor is not sufficient by itself**
+
+The floor protects a *fixed table*. It does not, alone, protect an *interactive* system, because
+revealed numbers can be combined:
+
+| Attack | Example | Defeated by |
+|---|---|---|
+| Subtraction within a table | Total 1,000; categories 600, 395 and one hidden → the hidden one is 5 | Complementary suppression |
+| Differencing between queries | "A" is 1,482 and "A and not B" is 1,479 → exactly 3 people have B | Perturbation, sensitive-variable exclusion, monitoring |
+| Averaging | Ask the same thing repeatedly, or rephrase it, to cancel noise | Perturbation fixed per set of participants |
+
+Variable profiles are fixed tables, so the floor plus complementary suppression is enough for
+them. An open cohort builder is exactly the interactive case, so it needs more.
+
+**The policy**
+
+| Rule | Variable profiles (fixed) | Open cohort queries (interactive) |
+|---|---|---|
+| Floor | Counts ≤ 10 shown as "≤10" | Counts ≤ 10 shown as "≤10" |
+| Counts above the floor | Exact | Perturbed by up to ±3; never displayed below 11 |
+| Perturbation seed | — | A keyed hash of the *set of participants* selected, so any two queries selecting the same people show the same number however they are phrased or repeated |
+| Complementary suppression | A second cell is withheld, or the total is given as a range, whenever one hidden cell could be recovered by subtraction | Not needed where counts are perturbed; applied where a steward turns perturbation off |
+| Means and medians | Released when more than 10 participants have a value | Same, over the cohort's members |
+| Criteria vocabulary | — | Only categories and bands that are themselves publishable; sensitive variables cannot be used |
+| Rate and pattern limits | — | Per client and global; sequences of near-identical queries are flagged |
+
+A steward may tighten any of this for their dataset — a higher floor, wider perturbation,
+rounding, or formal differential privacy with a budget. A steward may also turn perturbation off
+for interactive counts, in which case complementary suppression applies and the differencing risk
+above is theirs to accept; the console states that plainly.
+
+**Residual risk.** Perturbation raises the cost of differencing; it does not make it impossible.
+An attacker who pads a query with many different unrelated groups obtains independent
+perturbations and can average them. Rate limiting, pattern detection and the exclusion of
+sensitive variables are the practical defenses, and differential privacy is the formal one. This
+should be put to a privacy review before the open cohort builder is exposed to the public
+(gate G2 in the [implementation plan](08-implementation-plan.md)).
+
+**Profiles supplied by stewards.** A steward may supply profiles for a dataset whose rows are not
+hosted. The platform accepts them only if every figure satisfies the floor and no hidden cell is
+recoverable; it cannot verify their accuracy, and labels them as steward-supplied.
 
 ## 5.6 Tier isolation
 
 - The open tier is a separate deployment with its own identity and network segment.
-- It can read public catalog metadata and call exactly one internal operation, *obfuscated count*,
-  on the protected plane. It holds no credentials for fact tables, index segments, snapshots or
-  the identity map.
+- It can read public catalog metadata, including variable profiles, which contain no
+  participant-level data. For cohort queries it can call a small set of internal *protected
+  aggregate* operations on the protected plane: count, breakdown, distribution, statistics. It
+  holds no credentials for fact tables, index segments, snapshots or the identity map.
 - The disclosure policy is applied inside the protected plane, before a number crosses to the
   open tier. A compromised open tier can only ask for numbers it could already display.
+- Anonymous cohort definitions are stored as documents. They contain criteria, never results.
 
 ## 5.7 Identity
 
@@ -200,12 +248,13 @@ affected snapshot are notified so that they can meet their agreement's destructi
 
 | Threat | Control |
 |---|---|
-| Singling out through open counts | Disclosure policy, sensitive-variable exclusion, rate limiting |
+| Singling out through open aggregates | Disclosure floor, complementary suppression, set-seeded perturbation, sensitive-variable exclusion, rate and pattern limits |
+| Anonymous load starving approved users | Separate worker pools and admission limits; caching by canonical query |
 | Probing snapshot UUIDs | 122-bit random identifiers; uniform not-found; every request authenticated and audited |
 | Stolen personal access token | Scoped, expiring, revocable; entitlements still evaluated live; anomalous-use alerts |
 | Stale approval used after revocation | Epoch-versioned entitlements with bounded staleness; fail closed |
 | Bypassing the filter through storage | No direct links; storage reachable only by delivery identity; per-snapshot keys |
-| Compromised open tier | Tier isolation; counts obfuscated before crossing |
+| Compromised open tier | Tier isolation; disclosure policy applied before any number crosses |
 | Malicious cohort definition | Schema validation, complexity limits, no user-supplied SQL outside the sandboxed snapshot search |
 | Insider change to audit | Hash chain with write-once anchors; separation of duties |
 | Re-identification from row-level real-world data | Obligations, quasi-identifier guard, enclave-only delivery |

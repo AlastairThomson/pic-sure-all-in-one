@@ -19,11 +19,11 @@ role as its own autoscaled set.
 
 | Role | Responsibility | State |
 |---|---|---|
-| `open-api` | Public catalog, search, obfuscated counts | None |
+| `open-api` | Public catalog, search, variable profiles, open cohort building (protected aggregates only) | None |
 | `api` | Authorized catalog, counts, cohorts, projects, tokens | Metadata store |
-| `query` | Count and breakdown execution over index segments | Local segment cache |
-| `worker` | Snapshot extraction, ingest, index build, purge rewrites | None; tasks from the queue |
-| `delivery` | Data Connect, exports, Arrow Flight, live filter | Local row-group cache |
+| `query` | Count, breakdown, distribution and statistics over index segments; separate pools for open and authorized callers | Local segment cache |
+| `worker` | Snapshot extraction, ingest, index build, variable profiles, purge rewrites | None; tasks from the queue |
+| `delivery` | FHIR rendering and bulk export, Data Connect, exports, Arrow Flight, live filter | Local row-group cache |
 | `governance` | Entitlement sources, policy, overlay, epoch, notifications | Metadata store |
 | `admin` | Steward and operator console API | Metadata store |
 
@@ -86,7 +86,7 @@ flowchart TB
   gw --> oapi
   gw --> api
   gw --> del
-  oapi -- "obfuscated counts only" --> query
+  oapi -- "protected aggregates only" --> query
   api --> query
   api --> gov
   api --> mq
@@ -127,7 +127,7 @@ particular have changed terms in recent years.
 |---|---|---|
 | Single host | Compose; all roles in one process; PostgreSQL; local-disk object store | Development, demonstrations, a small site |
 | Standard | Kubernetes; three or more nodes; roles separated; replicated PostgreSQL and object store | A program with millions of participants |
-| Large | Query and delivery pools on NVMe nodes; worker pool autoscaled on queue depth | The design scale |
+| Large | Query and delivery pools on NVMe nodes, query workers assigned shard ranges; worker pool autoscaled on queue depth; about 10 TB of object storage plus the image store | The design scale: 250 million lives |
 
 **Strengths.** No licence cost or vendor dependency. Runs air-gapped. One stack to learn, the same
 on a laptop and in a data center. Meets "all open source" literally.
@@ -225,7 +225,7 @@ flowchart TB
   hcat -. "harvest metadata" .-> a
   hcat -.-> b
   hcat -.-> c
-  broker -- "CDL out, obfuscated counts back" --> a
+  broker -- "CDL out, protected aggregates back" --> a
   broker --> b
   broker --> c
   user -- "row-level retrieval, direct to each node" --> a
@@ -237,10 +237,11 @@ flowchart TB
 
 - **Nodes** are complete deployments inside each steward's boundary, with their own data, policies,
   entitlement sources and audit. A node works alone.
-- The **hub** harvests public dictionary metadata from nodes and serves one search. It maintains
-  the mapping from harmonized concepts to each node's local concepts.
-- **Federated counts.** The hub sends CDL to each node. Each node applies its own disclosure
-  policy and returns obfuscated numbers. The hub sums them and shows an approximate total with a
+- The **hub** harvests public dictionary metadata and de-identified variable profiles from nodes
+  and serves one search. Profiles already satisfy each node's disclosure floor before they leave
+  it. The hub maintains the mapping from harmonized concepts to each node's local concepts.
+- **Federated open cohorts.** The hub sends CDL to each node. Each node applies its own disclosure
+  policy and returns protected aggregates. The hub sums them and shows an approximate total with a
   range that reflects suppressed cells.
 - **Federated cohorts.** The hub forwards the request with the user's identity assertion. Each
   node resolves entitlements locally and creates a local snapshot, or declines. The hub records a
@@ -264,7 +265,7 @@ precise than one count.
 
 | Criterion | A — Open source | B — Provider shims | C — Federated |
 |---|---|---|---|
-| Meets the scale envelope | Yes, with owned hardware | Yes, elastically | Yes, per node |
+| Meets the scale envelope (250 million lives) | Yes, with owned hardware | Yes, elastically | Yes, per node |
 | On premises / air-gapped | Yes | Through the open-source shim | Per node |
 | Uses provider strengths | No | Yes | Per node |
 | Operational burden | Highest per deployment | Lowest per deployment | Multiplied by nodes |

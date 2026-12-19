@@ -112,8 +112,28 @@ run;
 libname labs json fileref=resp;
 ```
 
-The whole workflow is available, not only retrieval: search the catalog, run counts, build CDL
-with a typed builder, create a snapshot, wait for it, share it.
+The whole workflow is available, not only retrieval: search the catalog, read variable profiles,
+build a cohort and size it anonymously, sign in, create a snapshot, wait for it, share it.
+
+**EHR cohorts: FHIR first, tables when wanted**
+
+An EHR snapshot is FHIR by default. Every SDK offers the same three ways to consume it:
+
+```python
+snap = tx.snapshot(uuid)
+
+for obs in snap.fhir("Observation", code="http://loinc.org|4548-4"):   # FHIR resources, paged
+    ...
+
+snap.fhir_export("exports/", types=["Patient", "Condition", "Observation"])   # FHIR Bulk Data, NDJSON
+
+labs = snap.table("measurement").to_pandas()          # the same data as an OMOP table
+flat = snap.view("observation_flat").to_pandas()      # a flattened FHIR view
+```
+
+Resources are returned as plain dictionaries or as typed models where the language has an
+established FHIR library; the SDK does not invent its own FHIR types. The tabular forms travel as
+Arrow, so they remain the fast path for analysis at scale.
 
 ## 7.3 Authentication from scripts
 
@@ -128,8 +148,8 @@ A token only says who is asking. Entitlements are evaluated by the server on eve
 
 ## 7.4 Governance behavior built into every SDK
 
-- **Withheld rows** are surfaced with every table (counts by reason class) and emitted as a
-  warning the first time.
+- **Withheld rows** are surfaced with every table and every FHIR result (counts by reason class)
+  and emitted as a warning the first time.
 - **Consistent frames.** If the governance epoch changes during a paged download, the SDK restarts
   the download by default so the returned table reflects one effective view. Streaming callers can
   opt to continue and receive a change signal instead.

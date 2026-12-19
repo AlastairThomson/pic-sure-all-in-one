@@ -18,7 +18,7 @@ Feature: Audit, tier isolation and data protection
 
     Examples:
       | action                       |
-      | an open-tier count           |
+      | an open-tier cohort query    |
       | an exact count               |
       | a cohort creation            |
       | a snapshot export            |
@@ -39,9 +39,10 @@ Feature: Audit, tier isolation and data protection
     Then every attempt is denied by the infrastructure
 
   @US-OPS-06 @mvp
-  Scenario: Numbers are obfuscated before they reach the open tier
-    When the open tier asks the protected plane for a count
-    Then the value it receives has already had the disclosure policy applied
+  Scenario: The disclosure policy is applied before any number reaches the open tier
+    When the open tier asks the protected plane for a count, breakdown, distribution or statistic
+    Then every value it receives has already had the disclosure policy applied
+    And a hidden value arrives as a marker, never as a number
 
   @US-OPS-10 @r2
   Scenario: Data is encrypted in transit and at rest with managed keys

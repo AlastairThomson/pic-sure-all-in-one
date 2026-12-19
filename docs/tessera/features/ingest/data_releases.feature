@@ -14,18 +14,40 @@ Feature: Load data and publish versioned releases
     Then every variable in the dictionary becomes a concept with its type, unit and description
     And every subject is assigned to the consent group stated in the consent table
 
-  @US-ING-01 @r2
-  Scenario: Load an OMOP CDM extract
+  @US-ING-01 @mvp
+  Scenario: Load an EHR extract in OMOP
     Given a delivery for "MEN" containing OMOP CDM 5.4 tables and vocabulary
     When I stage the delivery
     Then standard concepts and their hierarchy are searchable in the dictionary
-    And clinical events are available to cohort criteria
+    And clinical events, including laboratory results, are available to cohort criteria
 
   @US-ING-01 @r3
-  Scenario: Load FHIR bulk data
-    Given a delivery for "MEN" containing FHIR R4 newline-delimited resources
-    When I stage the delivery with the registered view definitions
-    Then the resources are available to cohort criteria and to FHIR output
+  Scenario: Load imaging-study records
+    Given a delivery for "MEN" containing imaging-study records that reference image files
+    When I stage the delivery
+    Then imaging studies are available to cohort criteria
+    And each record keeps a link to its images without the images being copied
+
+  @US-ING-01 @mvp
+  Scenario: EHR data in another form is not accepted
+    Given a delivery for "MEN" that is not in OMOP CDM
+    When I stage the delivery
+    Then it is rejected with a message that EHR data must be delivered in OMOP
+
+  @US-ING-08 @mvp
+  Scenario: Variable profiles are computed when a release is published
+    Given a validated release is staged
+    When I publish it
+    Then every variable in every dataset of the release has a profile computed from that release
+    And profile pages on the open tier show the new release
+
+  @US-ING-08 @mvp @security
+  Scenario: Profiles are checked against the disclosure floor before publication
+    Given a validated release is staged
+    When its profiles are computed
+    Then no published figure is a count of 10 or fewer
+    And no hidden figure can be calculated from the figures published with it
+    And the release is not published if either check fails
 
   @US-ING-02 @mvp
   Scenario: A validation report precedes publication

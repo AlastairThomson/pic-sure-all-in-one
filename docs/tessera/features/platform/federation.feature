@@ -19,6 +19,13 @@ Feature: Federate across stewards' nodes
     Then I see matching variables from all three nodes, each labelled with its node and dataset
 
   @US-FED-01 @r3
+  Scenario: Variable profiles are visible at the hub
+    Given I am an anonymous visitor at the hub
+    When I open a variable held at the "Heart" node
+    Then I see its de-identified profile as the node published it
+    And the hub holds no figure the node's floor would hide
+
+  @US-FED-01 @r3
   Scenario: Harmonized concepts span nodes
     Given "Total cholesterol" is mapped to local variables at the "Heart" and "Diabetes" nodes
     When I open the harmonized concept "Total cholesterol"
@@ -26,8 +33,8 @@ Feature: Federate across stewards' nodes
 
   @US-FED-02 @r3
   Scenario: Counts are combined, each node applying its own policy
-    Given the "Heart" node suppresses below 10 and the "Metro" node suppresses below 11
-    When I run a feasibility query on harmonized concepts
+    Given the "Heart" node hides counts of 10 or fewer and the "Metro" node hides counts of 20 or fewer
+    When I build an open cohort on harmonized concepts
     Then I see each node's count as that node chose to disclose it
     And I see an approximate total with a range that accounts for suppressed cells
     And the hub received no exact count from any node
@@ -76,6 +83,6 @@ Feature: Federate across stewards' nodes
   @US-FED-05 @r3
   Scenario: Partial results are labelled when a node is unavailable
     Given the "Metro" node is not responding
-    When I run a feasibility query
+    When I build an open cohort
     Then I see counts from "Heart" and "Diabetes"
     And I am told that "Metro" did not respond and the total is incomplete

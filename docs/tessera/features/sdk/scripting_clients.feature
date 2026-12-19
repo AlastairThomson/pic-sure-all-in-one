@@ -72,6 +72,32 @@ Feature: Use the platform from analysis scripts
     When I build a cohort definition in the SDK that references an unknown variable
     Then the SDK reports the error and its location without contacting the server
 
+  @US-SDK-13 @r2
+  Scenario Outline: Receive an EHR cohort as FHIR or as tables
+    Given an EHR snapshot of 12,000 patients with 96,400 laboratory results
+    When I ask the "<language>" SDK for the snapshot's "<form>"
+    Then I receive <result>
+
+    Examples:
+      | language | form                          | result                                              |
+      | Python   | Observation resources         | 96,400 FHIR Observation resources                   |
+      | Python   | measurement table             | a data frame of 96,400 rows                         |
+      | R        | Observation resources         | 96,400 FHIR Observation resources                   |
+      | R        | measurement table             | a tibble of 96,400 rows                             |
+      | Python   | flattened Observation view    | a data frame with one row per Observation           |
+
+  @US-SDK-13 @r2
+  Scenario: Download a FHIR bulk export with the SDK
+    Given an EHR snapshot
+    When I ask the SDK to export it as FHIR to a folder
+    Then the SDK starts the export, waits for it and writes one newline-delimited file per resource type
+
+  @US-SDK-08 @US-DISC-05 @mvp
+  Scenario: Size a cohort from code without credentials
+    Given I have not signed in
+    When I build a cohort with the SDK and ask for its count
+    Then I receive a count protected by the open-tier disclosure policy
+
   @US-SDK-11 @r2
   Scenario: The SDK reports withheld rows
     Given my approval for "HCS" "c2" has expired

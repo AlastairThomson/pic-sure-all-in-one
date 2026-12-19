@@ -40,21 +40,22 @@ Feature: Search the data dictionary without signing in
     Then every result belongs to "MEN"
 
   @US-DISC-03 @mvp
-  Scenario: A numeric variable's detail describes what it measures
+  Scenario: A variable's detail describes what it measures
     When I open the variable "Total cholesterol" in "HCS"
     Then I see its description, unit "mg/dL" and the table it comes from
-    And I see its observed range and how many participants have a value, under the disclosure policy
+    And I see its de-identified profile
     And I see no individual values
 
   @US-DISC-03 @mvp
   Scenario: A categorical variable's detail lists its categories
     When I open the variable "Race" in "HCS"
-    Then I see each category with an obfuscated participant count
+    Then I see each category and what it means
+    And I see its de-identified profile
 
   @US-DISC-04 @mvp
   Scenario: A dataset's detail explains what it is and who stewards it
     When I open the dataset "HCS"
-    Then I see its description, approximate size and number of variables
+    Then I see its description, number of participants and number of variables
     And I see its consent groups with their use limitations
     And I see the steward and how to request access
 

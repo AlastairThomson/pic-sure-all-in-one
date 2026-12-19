@@ -25,9 +25,9 @@ Feature: Hand off to the data steward to request access
     And I see the available access tiers and what each tier releases
 
   @US-REQ-02 @open-tier @r2
-  Scenario: Build a request packet from a feasibility query
+  Scenario: Build a request packet from an open cohort
     Given I am an anonymous visitor on the open tier
-    And my feasibility query matched consent groups in "HCS" and "CDR"
+    And the cohort I built matched consent groups in "HCS" and "CDR"
     When I generate a request packet
     Then it lists each matched dataset and consent group with its accession and use limitation
     And it includes my feasibility summary

@@ -33,6 +33,13 @@ Feature: Real-world data follows its own rules
       | ZIP code     | 60614      | 606            |
 
   @US-RWD-05 @r2
+  Scenario: The same obligations apply whichever form the data is retrieved in
+    Given a patient aged 93 with a diagnosis on a known date
+    When Dr. Rivera retrieves the snapshot as FHIR resources and again as tables
+    Then both show the age as 90 or older
+    And both show the same shifted diagnosis date
+
+  @US-RWD-05 @r2
   Scenario: The manifest records which obligations were applied
     When Dr. Rivera opens the snapshot's manifest
     Then it states that date shifting, age grouping and geographic generalization were applied
@@ -60,14 +67,14 @@ Feature: Real-world data follows its own rules
 
   @US-RWD-09 @r2
   Scenario: Small cells are suppressed even for authorized users
-    Given the "MEN" profile suppresses aggregate cells below 11
+    Given the "MEN" profile applies the disclosure floor to authorized aggregates
     When Dr. Rivera views a distribution where a category holds 4 patients
-    Then that category is shown as "< 11"
+    Then that category is shown as "≤10"
 
   @US-RWD-09 @r2
   Scenario: A row-level request that risks re-identification is stopped
-    Given the "MEN" profile requires every combination of requested quasi-identifiers to cover at least 11 patients
-    When Dr. Rivera requests a snapshot whose quasi-identifiers would single out groups smaller than 11
+    Given the "MEN" profile requires every combination of requested quasi-identifiers to cover more than 10 patients
+    When Dr. Rivera requests a snapshot whose quasi-identifiers would single out groups of 10 or fewer
     Then creation is refused with an explanation
     And Dr. Rivera is offered more general forms of those variables
 
@@ -85,18 +92,6 @@ Feature: Real-world data follows its own rules
     When Sam retrieves the same snapshot from a laptop outside the enclave
     Then the retrieval is refused because the environment is not approved
     And no rows are returned
-
-  @US-RWD-04 @r3
-  Scenario: Results arrive as FHIR bulk data
-    Given "MEN" is also available as FHIR R4
-    When Dr. Rivera creates a cohort with FHIR output and starts a bulk export of it
-    Then Dr. Rivera receives newline-delimited Patient, Condition and Observation resources for cohort members only
-    And every resource reference resolves within the export
-
-  @US-RWD-04 @r3
-  Scenario: FHIR data can be delivered as flattened views
-    When Dr. Rivera selects a flattened view of Observation for the cohort
-    Then the snapshot contains a table with one row per observation and declared columns
 
   @US-RWD-08 @r3
   Scenario: A data refresh leaves existing snapshots frozen

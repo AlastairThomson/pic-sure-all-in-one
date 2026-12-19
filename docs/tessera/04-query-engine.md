@@ -2,12 +2,11 @@
 
 PIC-SURE's HPDS exists because phenotype and genotype had to be queried together interactively and
 no general-purpose row-store did that well enough. With genotype out of scope, the problem
-separates into three workloads that well-understood techniques handle at tens of millions of
-participants:
+separates into three workloads that well-understood techniques handle at 250 million lives:
 
 | Workload | Question | Technique |
 |---|---|---|
-| **Count** | How many participants satisfy these criteria, per dataset and access unit? | Set algebra on compressed bitmaps |
+| **Count** | How many participants satisfy these criteria, per dataset and access unit, and how are variables distributed among them? | Set algebra on compressed bitmaps |
 | **Extract** | For this set of participants, give me these variables | Columnar scans with predicate and projection pushdown |
 | **Deliver** | Stream a stored result, filtered by who is asking now | Row-group pruning plus a per-row membership test |
 
@@ -20,7 +19,8 @@ tested against, so the sizing below is stated as estimates and Phase 0 measures 
   dense, stable across data releases, never reused.
 - Ordinals are allocated in extents per access unit where possible, so an access unit is close to
   a contiguous range and compresses to a few runs.
-- A **shard** is 2²⁰ consecutive ordinals. Fifty million participants occupy 48 shards. Every
+- A **shard** is 2²⁰ consecutive ordinals. Three hundred million participant records — 250
+  million EHR lives and 50 million study participants — occupy 287 shards. Every
   index and fact file is organized by shard, so every operation parallelizes by shard and results
   combine by addition or concatenation.
 - Source identifiers live in a separate, more tightly controlled identity map that is joined only
@@ -60,6 +60,12 @@ scan touches a small fraction of one column.
 **Derived-value predicates** ("maximum A1C ≥ 6.5", "last LDL < 100") use a bit-sliced index over
 the derived value, built on demand for concepts where they are popular.
 
+**Sums and quantiles over a member set.** A bit-sliced index also yields the exact sum, and by
+binary search any quantile, of a variable over an arbitrary set of participants in a few dozen
+bitmap operations. That is how the mean and median of a variable *within a cohort* stay
+interactive on both tiers without scanning values. Statistics use one value per participant (the
+most recent unless stated), so each participant counts once.
+
 **Temporal and same-observation predicates** cannot be answered from participant-level bitmaps.
 They run in two phases: the non-temporal part produces a candidate bitmap; the event tables for
 the concepts involved are then scanned for candidates only, and the temporal relation is evaluated
@@ -73,8 +79,12 @@ release is an atomic table snapshot and curators can read the same data with Spa
 | Model profile | Physical design |
 |---|---|
 | `tabular` (study data) | Observation tables by value kind — numeric, categorical, date, text, file link — partitioned by shard, sorted by (concept, `pord`, time). One concept's values for one shard are contiguous |
-| `omop-5.4` | Native CDM tables, partitioned by shard, sorted by (domain concept, person `pord`, date). Vocabulary tables unpartitioned |
-| `fhir-r4` | Resources flattened through SQL-on-FHIR view definitions into the same layout; original resources kept for FHIR output |
+| `omop-5.4` (all EHR data) | Native CDM tables, partitioned by shard, sorted by (domain concept, person `pord`, date). Laboratory results are `measurement` rows. Vocabulary tables unpartitioned |
+| Imaging | Study-level records in the OHDSI medical-imaging extension tables, in the same layout, each holding a DRS link to the images. Pixel data stays in the steward's image store |
+
+FHIR is not a storage format here. FHIR resources are rendered from the OMOP tables at delivery
+([§3.6](03-domain-model-and-api.md#36-fhir-representation)), so one stored snapshot serves FHIR
+and tabular clients alike.
 
 Parquet page indexes and row-group statistics on concept and `pord` mean that reading *V*
 variables for a cohort costs roughly the size of those *V* variables, not the size of the dataset.
@@ -91,8 +101,18 @@ That is the property HPDS provides, obtained from a standard format.
 6. Apply the tier's disclosure policy to every number that leaves the service.
 
 Breakdowns intersect the result with each access-unit bitmap. Distributions intersect it with each
-category or bucket bitmap. Exact numeric statistics are computed asynchronously from the fact
-store when requested.
+category or bucket bitmap. Means and medians come from bit-sliced indexes where they exist and
+are otherwise computed asynchronously from the fact store.
+
+**Variable profiles** are not queries. They are computed once per data release, in batch, checked
+against the disclosure floor, and stored as public catalog metadata. Serving a profile touches no
+participant-level data.
+
+**Open-tier load.** Anonymous cohort building multiplies query volume and removes the natural
+limit of an approved user base. Three measures keep it from starving approved users: results are
+cached by canonical query, so popular queries cost nothing; open and authorized queries run in
+separate worker pools with separate admission limits; and temporal queries from anonymous
+clients are queued with a per-client concurrency of one.
 
 ## 4.5 Snapshot extraction
 
@@ -119,32 +139,50 @@ For each page:
 2. Intersect with the access units present in the snapshot; select row groups by `_au`.
 3. Stream rows, dropping any whose `pord` is revoked and any whose reassigned access unit is not
    entitled.
-4. Encode as Data Connect JSON, NDJSON, CSV, Arrow or Parquet; set the governance headers.
+4. Encode as FHIR resources (rendered from the OMOP columns through the mapping), Data Connect
+   JSON, NDJSON, CSV, Arrow or Parquet; set the governance headers.
 
-A bulk Parquet export is produced by the same path into a short-lived, single-use object bound to
-the epoch. Stored snapshot files are never exposed by direct link (invariant I8).
+FHIR bulk-export outputs are streams from this same path, one per resource type and row-group
+range, so large exports parallelize. A bulk Parquet export is produced into a short-lived,
+single-use object bound to the epoch. Stored snapshot files are never exposed by direct link
+(invariant I8).
 
 Purging revoked participants from stored snapshots is a background rewrite with a steward-set
 deadline. Logical exclusion is immediate; physical removal follows.
 
 ## 4.7 Sizing estimates
 
-Assumptions: 50 million participants, 100 billion facts, 48 shards. To be measured in Phase 0.
+Assumptions: 250 million EHR lives with 500 billion clinical events (about 2,000 per life) and
+2.5 billion imaging-study records; 50 million study participants with 100 billion observation
+facts; 287 shards. All figures are estimates to be measured in Phase 0, and the per-life
+assumptions matter more than any other input.
 
 | Quantity | Estimate | Reasoning |
 |---|---|---|
 | One dense shard bitmap | 128 KiB | 2²⁰ bits |
-| One dense bitmap, all participants | ≈ 6 MB | 50 million bits |
-| Bitmap algebra for a 10-criterion count | ≈ 10 ms of CPU, warm | 48 shards × 10 operands × 16 containers, about a microsecond each |
-| Bitmap index on disk | tens of GB; ≤ 80 GB worst case | ≤ 16 bits per distinct (participant, concept, bucket) membership, assuming 40 billion memberships; dense sets cost 1 bit |
-| Fact store, tabular | 200–400 GB | 2–4 bytes per sorted, dictionary-encoded fact |
-| Fact store, OMOP events | 0.6–1 TB per 50 billion rows | 12–20 bytes per row |
-| Extraction, 10 million participants × 100 variables | tens of core-seconds of decode | 1 billion cells at 20–50 million cells per core-second |
-| JSON delivery | hundreds of thousands of rows per core-second | Bounded by serialization |
+| One dense bitmap, all participants | ≈ 38 MB | 300 million bits |
+| Bitmap algebra for a 10-criterion count | ≈ 50 ms of CPU, warm | 287 shards × 10 operands × 16 containers, about a microsecond each; spread across cores |
+| Bitmap index on disk | 100–300 GB | About 600 (participant, concept or bucket) memberships per life at ≤ 16 bits each; dense sets cost 1 bit |
+| Fact store, OMOP events | 6–10 TB | 500 billion rows at 12–20 bytes |
+| Fact store, study data | 200–400 GB | 2–4 bytes per sorted, dictionary-encoded fact |
+| Imaging-study records | 100–150 GB | 2.5 billion rows at 40–60 bytes; images themselves are external |
+| Variable profiles | Gigabytes at most | A few kilobytes per (dataset, variable) |
+| Reading one laboratory concept for every life | Under a core-minute of decode | About 1 billion rows, 15 GB, at several hundred MB per core-second |
+| FHIR rendering | Up to a few hundred thousand resources per core-second | Bounded by JSON serialization of resources of roughly 0.5–1 KB |
+| Table delivery as JSON | Hundreds of thousands of rows per core-second | Bounded by serialization |
 
-Count latency is therefore dominated by fetching index segments, not by computing on them. Query
-workers keep segment footers in memory, hold hot segments on local NVMe, and pre-warm the most
-used concepts when a release is published.
+Total curated storage is on the order of 10 TB plus the image store. That is an ordinary size for
+object storage, on premises or in a cloud.
+
+Count latency is dominated by fetching index segments, not by computing on them. Query workers
+keep segment footers in memory, hold hot segments on local NVMe, and pre-warm the most used
+concepts when a release is published. At this scale query workers are assigned ranges of shards,
+so each holds only its share of the index locally.
+
+The workload most at risk is the **temporal count**: an index-event query over a common
+laboratory concept can touch a billion event rows. A first-occurrence index per
+(participant, concept) removes the scan for the most common pattern — "first diagnosis of X" —
+and the remainder runs in two phases with progress reporting. Its target is accordingly looser.
 
 ## 4.8 Engine options
 
@@ -163,7 +201,8 @@ Every option meets the scale requirement. They differ in how much is built versu
 
 **Recommendation.** Build E1 as the reference engine behind a `QueryEngine` trait, and keep E2 and
 E3 as adapters. Decide after the Phase 0 bake-off, which runs E1 and ClickHouse against the same
-synthetic data and the service-level targets in [§1.6](01-shape-and-requirements.md#16-scale-envelope-and-service-level-targets).
+OMOP-shaped synthetic data and the service-level targets in [§1.6](01-shape-and-requirements.md#16-scale-envelope-and-service-level-targets),
+at 50 million lives with a measured scaling curve to 250 million.
 
 **Considered and rejected as the fact store:** PostgreSQL, alone or with columnar and bitmap
 extensions. It remains the right home for metadata, grants and the overlay. DuckDB is used as an
