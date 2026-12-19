@@ -19,10 +19,10 @@ Feature: Build a cohort on the open tier without authorization
 
   @US-DISC-05 @mvp
   Scenario: Build a cohort without signing in
-    Given 1,482 participants truly match "Sex is Male and Race is Black or African American or White"
+    Given 1,482 participants in "HCS" truly match "Sex is Male and Race is Black or African American or White"
     When I add the criterion "Sex is Male"
     And I add the criterion "Race is Black or African American, or White"
-    Then I see a count within 3 of 1,482, labelled as approximate
+    Then I see a count for "HCS" within 3 of 1,482, labelled as approximate
     And I was never asked to sign in
 
   @US-DISC-05 @mvp
@@ -41,8 +41,8 @@ Feature: Build a cohort on the open tier without authorization
 
   @US-DISC-07 @mvp
   Scenario Outline: Counts of 10 or fewer are never revealed
-    Given <true count> participants truly match my cohort
-    When I view the cohort count
+    Given <true count> participants in "HCS" truly match my cohort
+    When I view the cohort count for "HCS"
     Then I see <shown>
 
     Examples:
@@ -86,7 +86,7 @@ Feature: Build a cohort on the open tier without authorization
       | CDR     | c2            | 6            |
     When I open the breakdown of my cohort
     Then each cell is within 3 of its true value, except that "CDR" "c2" shows "≤10"
-    And the total and the other cells do not allow the "CDR" "c2" figure to be calculated
+    And any total shown is the sum of the figures shown, given as a range that does not reveal the "CDR" "c2" figure
     And each row names the consent group's use limitation and links to how to request it
 
   @US-DISC-13 @mvp
